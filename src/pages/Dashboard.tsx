@@ -1,5 +1,6 @@
 import { Package, Wrench, HandCoins, Truck, AlertTriangle, TrendingUp } from 'lucide-react';
 import { MainLayout } from '@/components/layout/MainLayout';
+import { StaffRequestsPanel } from '@/components/requests/RequestsPanel';
 import { PageHeader } from '@/components/ui/page-header';
 import { StatCard } from '@/components/ui/stat-card';
 import { DataTable, Column } from '@/components/ui/data-table';
@@ -96,6 +97,8 @@ export default function Dashboard() {
         title={`Bienvenido, ${userProfile?.name?.split(' ')[0] || 'Usuario'}`}
         description="Resumen del inventario y operaciones de FESA"
       />
+
+      <StaffRequestsPanel />
 
       {/* Stats Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">

@@ -16,6 +16,7 @@ import {
 } from '@/hooks/useDatabase';
 import { MaterialRequestForm } from '@/components/requests/MaterialRequestForm';
 import { MaterialRequestList } from '@/components/requests/MaterialRequestList';
+import { DeliveryDialog } from '@/components/requests/DeliveryDialog';
 import { RequestDetailDialog } from '@/components/requests/RequestDetailDialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -32,6 +33,7 @@ export default function MaterialRequests() {
   const rejectMutation = useRejectMaterialRequest();
   const markReadyMutation = useMarkReadyForPickup();
   const markPickedUpMutation = useMarkAsPickedUp();
+  const [deliverRequest, setDeliverRequest] = useState<MaterialRequestWithItems | null>(null);
 
   if (!userProfile) {
     return (
@@ -103,7 +105,8 @@ export default function MaterialRequests() {
               </div>
 
               <div className="border-t pt-6">
-                <h3 className="text-lg font-semibold mb-4">Listo para Retiro</h3>
+                <h3 className="text-lg font-semibold mb-1">Listo para Retiro</h3>
+                <p className="text-sm text-muted-foreground mb-4">Pasa a bodega a buscarlo. El bodeguero registrará la entrega y ambos firmarán el comprobante.</p>
                 <MaterialRequestList
                   status="approved"
                   requester_id={userProfile.user_id}
@@ -113,7 +116,6 @@ export default function MaterialRequests() {
                     setSelectedRequest(request);
                     setDetailOpen(true);
                   }}
-                  showPickupButton={true}
                 />
               </div>
 
@@ -215,7 +217,8 @@ export default function MaterialRequests() {
               </div>
 
               <div className="border-t pt-6">
-                <h3 className="text-lg font-semibold mb-4">Listo para Retiro</h3>
+                <h3 className="text-lg font-semibold mb-1">Listo para Retiro</h3>
+                <p className="text-sm text-muted-foreground mb-4">Pasa a bodega a buscarlo. El bodeguero registrará la entrega y ambos firmarán el comprobante.</p>
                 <MaterialRequestList
                   status="approved"
                   requester_id={userProfile.user_id}
@@ -225,7 +228,6 @@ export default function MaterialRequests() {
                     setSelectedRequest(request);
                     setDetailOpen(true);
                   }}
-                  showPickupButton={true}
                 />
               </div>
 
@@ -346,6 +348,7 @@ export default function MaterialRequests() {
           <TabsContent value="aprobadas" className="mt-6">
             <MaterialRequestList
               status="approved"
+              readyForPickup={false}
               onViewDetails={(request) => {
                 setSelectedRequest(request);
                 setDetailOpen(true);
@@ -365,7 +368,10 @@ export default function MaterialRequests() {
 
           <TabsContent value="despachadas" className="mt-6">
             <MaterialRequestList
-              status="dispatched"
+              status="approved"
+              readyForPickup={true}
+              showDeliverButton={true}
+              onDeliver={(request) => setDeliverRequest(request)}
               onViewDetails={(request) => {
                 setSelectedRequest(request);
                 setDetailOpen(true);
@@ -393,6 +399,12 @@ export default function MaterialRequests() {
           isLoading={approveMutation.isPending || rejectMutation.isPending}
           showApprovalButtons={selectedRequest?.status === 'pending'}
         />
+
+        <DeliveryDialog
+          request={deliverRequest}
+          open={!!deliverRequest}
+          onOpenChange={(o) => !o && setDeliverRequest(null)}
+        />
       </MainLayout>
     );
   }
@@ -417,13 +429,14 @@ export default function MaterialRequests() {
       <MainLayout>
         <PageHeader
           title="Despacho de Solicitudes"
-          description="Marca listo para retiro las solicitudes aprobadas"
+          description="Prepara las solicitudes aprobadas y registra la entrega con firma"
         />
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="mt-6">
           <TabsList>
             <TabsTrigger value="aprobadas">Por Marcar</TabsTrigger>
-            <TabsTrigger value="listos">Listo para Retiro</TabsTrigger>
+            <TabsTrigger value="listos">Listo para Entregar</TabsTrigger>
+            <TabsTrigger value="entregadas">Entregadas</TabsTrigger>
           </TabsList>
 
           <TabsContent value="aprobadas" className="mt-6">
@@ -445,6 +458,18 @@ export default function MaterialRequests() {
             <MaterialRequestList
               status="approved"
               readyForPickup={true}
+              showDeliverButton={true}
+              onDeliver={(request) => setDeliverRequest(request)}
+              onViewDetails={(request) => {
+                setSelectedRequest(request);
+                setDetailOpen(true);
+              }}
+            />
+          </TabsContent>
+
+          <TabsContent value="entregadas" className="mt-6">
+            <MaterialRequestList
+              status="returned"
               onViewDetails={(request) => {
                 setSelectedRequest(request);
                 setDetailOpen(true);
@@ -458,6 +483,12 @@ export default function MaterialRequests() {
           open={detailOpen}
           onOpenChange={setDetailOpen}
           isLoading={markReadyMutation.isPending}
+        />
+
+        <DeliveryDialog
+          request={deliverRequest}
+          open={!!deliverRequest}
+          onOpenChange={(o) => !o && setDeliverRequest(null)}
         />
       </MainLayout>
     );

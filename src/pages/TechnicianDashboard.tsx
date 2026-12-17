@@ -1,5 +1,6 @@
 import { Wrench, FileText, AlertCircle } from 'lucide-react';
 import { MainLayout } from '@/components/layout/MainLayout';
+import { MyRequestsPanel } from '@/components/requests/RequestsPanel';
 import { PageHeader } from '@/components/ui/page-header';
 import { StatCard } from '@/components/ui/stat-card';
 import { useAuth } from '@/contexts/AuthContext';
@@ -40,7 +41,12 @@ export default function TechnicianDashboard() {
 
   return (
     <MainLayout>
-      <PageHeader title="Mi Dashboard Técnico" description="Gestiona tus reparaciones y solicitudes" />
+      <PageHeader
+        title={`Hola, ${userProfile?.name?.split(' ')[0] || ''}`}
+        description="Este es tu resumen del día"
+      />
+
+      <MyRequestsPanel />
 
       {/* Stats Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">

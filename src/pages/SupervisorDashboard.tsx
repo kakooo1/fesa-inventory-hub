@@ -1,5 +1,6 @@
 import { HandCoins, CheckCircle, AlertTriangle, Clock, Truck, RotateCcw } from 'lucide-react';
 import { MainLayout } from '@/components/layout/MainLayout';
+import { MyRequestsPanel } from '@/components/requests/RequestsPanel';
 import { PageHeader } from '@/components/ui/page-header';
 import { StatCard } from '@/components/ui/stat-card';
 import { DataTable, Column } from '@/components/ui/data-table';
@@ -112,7 +113,12 @@ export default function SupervisorDashboard() {
 
   return (
     <MainLayout>
-      <PageHeader title="Mi Dashboard" description="Resumen de tus préstamos y vehículos" />
+      <PageHeader
+        title={`Hola, ${userProfile?.name?.split(' ')[0] || ''}`}
+        description="Resumen de tus solicitudes, préstamos y vehículos"
+      />
+
+      <MyRequestsPanel />
 
       {/* Stats Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
