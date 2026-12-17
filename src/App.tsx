@@ -139,7 +139,7 @@ function AppRoutes() {
       <Route 
         path="/import-data" 
         element={
-          <ProtectedRoute allowedRoles={['admin']}>
+          <ProtectedRoute allowedRoles={['admin', 'bodeguero']}>
             <ImportData />
           </ProtectedRoute>
         } 
