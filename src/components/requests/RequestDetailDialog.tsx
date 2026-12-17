@@ -9,10 +9,12 @@ import {
 } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Check, X, RotateCcw } from 'lucide-react';
+import { Check, X, RotateCcw, FileDown, Loader2 } from 'lucide-react';
+import { useState } from 'react';
 import { MaterialRequestWithItems, useRequestLoans, useReturnLoan } from '@/hooks/useDatabase';
 import { useAuth } from '@/contexts/AuthContext';
 import { getReturnState } from './requestReturnState';
+import { downloadReceiptForRequest } from './receiptFromRequest';
 
 interface RequestDetailDialogProps {
   request: MaterialRequestWithItems | null;
@@ -41,6 +43,7 @@ export const RequestDetailDialog: React.FC<RequestDetailDialogProps> = ({
   const { data: loans = [] } = useRequestLoans(request?.id);
   const returnLoan = useReturnLoan();
   const canMarkReturned = userProfile?.role === 'admin' || userProfile?.role === 'bodeguero';
+  const [downloading, setDownloading] = useState(false);
 
   if (!request) return null;
 
@@ -227,7 +230,26 @@ export const RequestDetailDialog: React.FC<RequestDetailDialogProps> = ({
           )}
 
           {/* Actions */}
-          <div className="flex justify-end gap-2 pt-4 border-t">
+          <div className="flex flex-wrap justify-end gap-2 pt-4 border-t">
+            {request.status === 'returned' && (
+              <Button
+                variant="outline"
+                className="gap-2 mr-auto"
+                disabled={downloading}
+                onClick={async () => {
+                  setDownloading(true);
+                  try {
+                    await downloadReceiptForRequest(request);
+                  } finally {
+                    setDownloading(false);
+                  }
+                }}
+              >
+                {downloading ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />}
+                Descargar comprobante
+              </Button>
+            )}
+
             {showApprovalButtons && request.status === 'pending' && (
               <>
                 <Button

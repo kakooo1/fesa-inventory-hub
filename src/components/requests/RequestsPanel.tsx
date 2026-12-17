@@ -1,0 +1,239 @@
+import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { format } from 'date-fns';
+import { es } from 'date-fns/locale';
+import {
+  Plus, Clock, PackageCheck, CheckCircle2, XCircle, AlertTriangle, Undo2, ArrowRight, ClipboardList,
+} from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
+import { useAuth } from '@/contexts/AuthContext';
+import { useLoans, useMaterialRequests, type MaterialRequestWithItems } from '@/hooks/useDatabase';
+import { MaterialRequestForm } from './MaterialRequestForm';
+
+type Tone = 'wait' | 'progress' | 'ready' | 'out' | 'late' | 'rejected';
+
+const TONES: Record<Tone, { box: string; icon: string; badge: string }> = {
+  wait:     { box: 'border-slate-200 bg-white',      icon: 'bg-slate-100 text-slate-700',  badge: 'bg-slate-100 text-slate-800' },
+  progress: { box: 'border-blue-200 bg-blue-50/50',  icon: 'bg-blue-100 text-blue-700',    badge: 'bg-blue-100 text-blue-800' },
+  ready:    { box: 'border-green-300 bg-green-50',   icon: 'bg-green-600 text-white',      badge: 'bg-green-600 text-white' },
+  out:      { box: 'border-amber-200 bg-amber-50/60',icon: 'bg-amber-100 text-amber-700',  badge: 'bg-amber-100 text-amber-900' },
+  late:     { box: 'border-red-300 bg-red-50',       icon: 'bg-red-600 text-white',        badge: 'bg-red-600 text-white' },
+  rejected: { box: 'border-red-200 bg-white',        icon: 'bg-red-100 text-red-700',      badge: 'bg-red-100 text-red-800' },
+};
+
+const STEPS = ['Enviada', 'Aprobada', 'Lista', 'Retirada'];
+
+const day = (d: string) => format(new Date(d.length === 10 ? `${d}T12:00:00` : d), "EEEE d 'de' MMMM", { locale: es });
+
+interface CardInfo {
+  tone: Tone;
+  step: number; // 0..3, -1 sin barra
+  title: string;
+  message: string;
+  Icon: typeof Clock;
+}
+
+function describe(
+  r: MaterialRequestWithItems,
+  pendingTools: { expected_return: string }[]
+): CardInfo | null {
+  if (r.status === 'pending') {
+    return { tone: 'wait', step: 0, Icon: Clock, title: 'Esperando aprobación',
+      message: 'Tu solicitud fue enviada. El jefe la tiene que aprobar.' };
+  }
+  if (r.status === 'approved' && !r.ready_for_pickup) {
+    return { tone: 'progress', step: 1, Icon: PackageCheck, title: 'Aprobada, en preparación',
+      message: 'El bodeguero está juntando tus materiales. Te avisaremos cuando estén listos.' };
+  }
+  if (r.status === 'approved' && r.ready_for_pickup) {
+    return { tone: 'ready', step: 2, Icon: CheckCircle2, title: '¡Lista para retirar!',
+      message: 'Pasa a bodega a buscar tus materiales. Allí firmarás la entrega.' };
+  }
+  if (r.status === 'returned' && pendingTools.length > 0) {
+    const due = pendingTools.map(l => l.expected_return).sort()[0];
+    const late = new Date(due) < new Date();
+    return late
+      ? { tone: 'late', step: 3, Icon: AlertTriangle, title: 'Devolución atrasada',
+          message: `Debías devolver las herramientas el ${day(due)}. Llévalas a bodega lo antes posible.` }
+      : { tone: 'out', step: 3, Icon: Undo2, title: 'Tienes herramientas por devolver',
+          message: `Devuélvelas a bodega a más tardar el ${day(due)}.` };
+  }
+  if (r.status === 'rejected') {
+    return { tone: 'rejected', step: -1, Icon: XCircle, title: 'No fue aprobada',
+      message: 'Esta solicitud fue rechazada. Si tienes dudas, habla con tu jefe.' };
+  }
+  return null; // entregada y sin pendientes: ya no se muestra
+}
+
+function itemsSummary(r: MaterialRequestWithItems) {
+  const list = (r.material_request_items || []).map(
+    it => `${it.inventory_items?.name || 'Material'} × ${it.quantity_approved ?? it.quantity_requested}`
+  );
+  if (list.length <= 3) return list.join(' · ');
+  return `${list.slice(0, 3).join(' · ')} y ${list.length - 3} más`;
+}
+
+/** Panel grande y simple con las solicitudes propias en curso y las rechazadas recientes. */
+export function MyRequestsPanel() {
+  const { userProfile } = useAuth();
+  const { data: requests = [], isLoading } = useMaterialRequests(undefined, userProfile?.user_id);
+  const { data: loans = [] } = useLoans();
+  const [formOpen, setFormOpen] = useState(false);
+
+  const cards = useMemo(() => {
+    const monthAgo = Date.now() - 30 * 86400000;
+    return requests
+      .map(r => {
+        const pendingTools = loans.filter(
+          l => (l as { request_id?: string | null }).request_id === r.id && !l.returned_at
+        );
+        const info = describe(r, pendingTools);
+        if (!info) return null;
+        if (info.tone === 'rejected') {
+          const when = new Date(r.rejected_date || r.updated_at).getTime();
+          if (when < monthAgo) return null; // solo rechazadas del último mes
+        }
+        return { r, info };
+      })
+      .filter((x): x is { r: MaterialRequestWithItems; info: CardInfo } => !!x)
+      .sort((a, b) => {
+        const order: Tone[] = ['late', 'ready', 'out', 'progress', 'wait', 'rejected'];
+        return order.indexOf(a.info.tone) - order.indexOf(b.info.tone);
+      });
+  }, [requests, loans]);
+
+  if (!userProfile) return null;
+
+  return (
+    <section className="mb-8">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+        <div>
+          <h2 className="text-2xl font-bold">Mis solicitudes</h2>
+          <p className="text-base text-muted-foreground">Aquí ves en qué va cada cosa que pediste.</p>
+        </div>
+        <Button onClick={() => setFormOpen(true)} size="lg" className="h-12 text-base gap-2">
+          <Plus className="h-5 w-5" />
+          Pedir materiales
+        </Button>
+      </div>
+
+      {isLoading ? (
+        <div className="h-28 rounded-xl bg-muted animate-pulse" />
+      ) : cards.length === 0 ? (
+        <div className="rounded-xl border-2 border-dashed p-8 text-center">
+          <ClipboardList className="h-10 w-10 mx-auto text-muted-foreground mb-2" />
+          <p className="text-lg font-medium">No tienes solicitudes en curso</p>
+          <p className="text-muted-foreground">Cuando necesites algo, pulsa “Pedir materiales”.</p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          {cards.map(({ r, info }) => {
+            const t = TONES[info.tone];
+            return (
+              <article key={r.id} className={cn('rounded-xl border-2 p-5', t.box)}>
+                <div className="flex items-start gap-4">
+                  <div className={cn('rounded-full p-3 shrink-0', t.icon)}>
+                    <info.Icon className="h-7 w-7" />
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <span className={cn('inline-block rounded-full px-3 py-1 text-sm font-semibold', t.badge)}>
+                      {info.title}
+                    </span>
+                    <p className="mt-2 text-base leading-snug">{info.message}</p>
+                    <p className="mt-2 text-sm text-muted-foreground">
+                      <span className="font-medium text-foreground">Pediste:</span> {itemsSummary(r)}
+                    </p>
+                    <p className="text-sm text-muted-foreground">
+                      Enviada el {format(new Date(r.request_date || r.created_at), "d 'de' MMMM", { locale: es })}
+                      {r.needed_by ? ` · La necesitas para el ${format(new Date(`${r.needed_by}T12:00:00`), "d 'de' MMMM", { locale: es })}` : ''}
+                    </p>
+                  </div>
+                </div>
+
+                {info.step >= 0 && (
+                  <ol className="mt-4 grid grid-cols-4 gap-1" aria-label="Avance de la solicitud">
+                    {STEPS.map((label, i) => (
+                      <li key={label} className="text-center">
+                        <div className={cn('h-2 rounded-full', i <= info.step ? 'bg-primary' : 'bg-muted')} />
+                        <span className={cn('mt-1 block text-xs', i <= info.step ? 'font-semibold' : 'text-muted-foreground')}>
+                          {label}
+                        </span>
+                      </li>
+                    ))}
+                  </ol>
+                )}
+              </article>
+            );
+          })}
+        </div>
+      )}
+
+      <div className="mt-3 text-right">
+        <Link to="/material-requests" className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
+          Ver todas mis solicitudes <ArrowRight className="h-4 w-4" />
+        </Link>
+      </div>
+
+      <MaterialRequestForm open={formOpen} onOpenChange={setFormOpen} requesterId={userProfile.user_id} />
+    </section>
+  );
+}
+
+/** Para jefe y bodeguero: cuántas solicitudes esperan una acción suya, en grande. */
+export function StaffRequestsPanel() {
+  const { userProfile } = useAuth();
+  const { data: requests = [] } = useMaterialRequests();
+  const { data: loans = [] } = useLoans();
+  const role = userProfile?.role;
+
+  const pending = requests.filter(r => r.status === 'pending');
+  const preparing = requests.filter(r => r.status === 'approved' && !r.ready_for_pickup);
+  const ready = requests.filter(r => r.status === 'approved' && r.ready_for_pickup);
+  const lateLoans = loans.filter(l => !l.returned_at && new Date(l.expected_return) < new Date());
+  const rejectedMonth = requests.filter(
+    r => r.status === 'rejected' && new Date(r.rejected_date || r.updated_at).getTime() > Date.now() - 30 * 86400000
+  );
+
+  const tiles = [
+    role === 'admin' && { n: pending.length, label: 'Por aprobar', hint: 'Esperan tu aprobación', tone: 'wait' as Tone, Icon: Clock },
+    { n: preparing.length, label: 'En preparación', hint: role === 'bodeguero' ? 'Debes prepararlas' : 'Bodega las está preparando', tone: 'progress' as Tone, Icon: PackageCheck },
+    { n: ready.length, label: 'Listas para entregar', hint: 'Esperan que las retiren', tone: 'ready' as Tone, Icon: CheckCircle2 },
+    { n: lateLoans.length, label: 'Devoluciones atrasadas', hint: 'Herramientas fuera de plazo', tone: 'late' as Tone, Icon: AlertTriangle },
+    role !== 'bodeguero' && { n: rejectedMonth.length, label: 'Rechazadas (30 días)', hint: 'No fueron aprobadas', tone: 'rejected' as Tone, Icon: XCircle },
+  ].filter(Boolean) as { n: number; label: string; hint: string; tone: Tone; Icon: typeof Clock }[];
+
+  return (
+    <section className="mb-8">
+      <div className="flex items-center justify-between mb-4">
+        <h2 className="text-2xl font-bold">Solicitudes</h2>
+        <Link to="/material-requests" className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
+          Ir a solicitudes <ArrowRight className="h-4 w-4" />
+        </Link>
+      </div>
+      <div className="grid grid-cols-2 lg:grid-cols-4 xl:grid-cols-5 gap-3">
+        {tiles.map(t => {
+          const tone = TONES[t.tone];
+          const active = t.n > 0;
+          return (
+            <Link
+              key={t.label}
+              to="/material-requests"
+              className={cn(
+                'rounded-xl border-2 p-4 transition-shadow hover:shadow-md',
+                active ? tone.box : 'border-slate-200 bg-white opacity-70'
+              )}
+            >
+              <div className="flex items-center gap-2">
+                <t.Icon className={cn('h-5 w-5', active && (t.tone === 'late' || t.tone === 'rejected') ? 'text-red-600' : 'text-muted-foreground')} />
+                <span className="text-sm font-semibold">{t.label}</span>
+              </div>
+              <p className="text-4xl font-bold mt-2">{t.n}</p>
+              <p className="text-xs text-muted-foreground mt-1">{t.hint}</p>
+            </Link>
+          );
+        })}
+      </div>
+    </section>
+  );
+}

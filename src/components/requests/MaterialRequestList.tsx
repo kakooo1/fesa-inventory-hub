@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { Check, X, Clock, CheckCircle, Eye, Package, Download } from 'lucide-react';
+import { Check, X, Clock, CheckCircle, Eye, Package, Download, FileCheck2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DataTable, Column } from '@/components/ui/data-table';
 import { Badge } from '@/components/ui/badge';
@@ -17,11 +17,13 @@ interface MaterialRequestListProps {
   onDispatch?: (request: MaterialRequestWithItems) => void;
   onMarkReady?: (request: MaterialRequestWithItems) => void;
   onMarkPickedUp?: (request: MaterialRequestWithItems) => void;
+  onDeliver?: (request: MaterialRequestWithItems) => void;
   onViewDetails?: (request: MaterialRequestWithItems) => void;
   showApprovalButtons?: boolean;
   showDispatchButtons?: boolean;
   showReadyButton?: boolean;
   showPickupButton?: boolean;
+  showDeliverButton?: boolean;
 }
 
 export const MaterialRequestList: React.FC<MaterialRequestListProps> = ({
@@ -33,11 +35,13 @@ export const MaterialRequestList: React.FC<MaterialRequestListProps> = ({
   onDispatch,
   onMarkReady,
   onMarkPickedUp,
+  onDeliver,
   onViewDetails,
   showApprovalButtons = false,
   showDispatchButtons = false,
   showReadyButton = false,
   showPickupButton = false,
+  showDeliverButton = false,
 }) => {
   const { data: requests = [], isLoading } = useMaterialRequests(status, requester_id);
   const { data: allLoans = [] } = useLoans();
@@ -222,6 +226,18 @@ export const MaterialRequestList: React.FC<MaterialRequestListProps> = ({
               title="Marcar como listo para retiro"
             >
               <Package className="h-4 w-4" />
+            </Button>
+          )}
+
+          {showDeliverButton && request.status === 'approved' && request.ready_for_pickup && (
+            <Button
+              size="sm"
+              onClick={() => onDeliver?.(request)}
+              className="gap-1"
+              title="Entregar y generar comprobante"
+            >
+              <FileCheck2 className="h-4 w-4" />
+              Entregar
             </Button>
           )}
 

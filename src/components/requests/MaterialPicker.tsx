@@ -1,0 +1,103 @@
+import { useState } from 'react';
+import { Check, ChevronsUpDown, Search } from 'lucide-react';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from '@/components/ui/command';
+import { cn } from '@/lib/utils';
+import type { InventoryItem } from '@/hooks/useDatabase';
+
+const CATEGORY_LABELS: Record<InventoryItem['category'], string> = {
+  material: 'Material',
+  tool: 'Herramienta',
+  equipment: 'Equipo',
+  clothing: 'Ropa',
+  epp: 'EPP',
+};
+
+const CATEGORY_ORDER: InventoryItem['category'][] = ['material', 'tool', 'epp', 'clothing', 'equipment'];
+
+/** Quita tildes para que "camion" encuentre "Camión". */
+const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+interface MaterialPickerProps {
+  items: InventoryItem[];
+  value: string;
+  onChange: (id: string) => void;
+  /** Ids ya elegidos en otras filas: se muestran marcados para no repetirlos. */
+  takenIds?: string[];
+}
+
+/** Selector con buscador: se escribe parte del nombre y aparecen las coincidencias. */
+export function MaterialPicker({ items, value, onChange, takenIds = [] }: MaterialPickerProps) {
+  const [open, setOpen] = useState(false);
+  const selected = items.find(i => i.id === value);
+
+  const groups = CATEGORY_ORDER
+    .map(cat => ({ cat, list: items.filter(i => i.category === cat) }))
+    .filter(g => g.list.length > 0);
+
+  return (
+    <Popover open={open} onOpenChange={setOpen} modal>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          role="combobox"
+          aria-expanded={open}
+          className={cn(
+            'flex h-11 w-full items-center justify-between gap-2 rounded-md border border-input bg-background px-3 text-left text-base',
+            'focus:outline-none focus:ring-2 focus:ring-ring',
+            !selected && 'text-muted-foreground'
+          )}
+        >
+          <span className="flex items-center gap-2 truncate">
+            {!selected && <Search className="h-4 w-4 shrink-0" />}
+            <span className="truncate">{selected ? selected.name : 'Buscar material…'}</span>
+          </span>
+          <ChevronsUpDown className="h-4 w-4 shrink-0 opacity-50" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent className="p-0 w-[--radix-popover-trigger-width] min-w-[280px]" align="start">
+        <Command
+          filter={(itemValue, search) => (plain(itemValue).includes(plain(search)) ? 1 : 0)}
+        >
+          <CommandInput placeholder="Escribe para buscar (ej: guante, taladro)…" className="h-11 text-base" />
+          <CommandList className="max-h-72">
+            <CommandEmpty>No se encontró ningún material con ese nombre.</CommandEmpty>
+            {groups.map(({ cat, list }) => (
+              <CommandGroup key={cat} heading={CATEGORY_LABELS[cat]}>
+                {list.map(item => {
+                  const taken = takenIds.includes(item.id) && item.id !== value;
+                  const noStock = item.available_quantity <= 0;
+                  return (
+                    <CommandItem
+                      key={item.id}
+                      value={`${item.name} ${CATEGORY_LABELS[item.category]} ${item.id}`}
+                      disabled={taken}
+                      onSelect={() => {
+                        onChange(item.id);
+                        setOpen(false);
+                      }}
+                      className="py-2.5"
+                    >
+                      <Check className={cn('mr-2 h-4 w-4 shrink-0', value === item.id ? 'opacity-100' : 'opacity-0')} />
+                      <span className="flex-1 truncate">{item.name}</span>
+                      <span className={cn('ml-2 shrink-0 text-xs', noStock ? 'text-red-600' : 'text-muted-foreground')}>
+                        {taken ? 'ya agregado' : noStock ? 'sin stock' : `${item.available_quantity} ${item.unit}`}
+                      </span>
+                    </CommandItem>
+                  );
+                })}
+              </CommandGroup>
+            ))}
+          </CommandList>
+        </Command>
+      </PopoverContent>
+    </Popover>
+  );
+}

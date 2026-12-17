@@ -3,7 +3,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { MaterialPicker } from './MaterialPicker';
 import { Plus, Trash2 } from 'lucide-react';
 import { useInventoryItems, useCreateMaterialRequest } from '@/hooks/useDatabase';
 
@@ -26,7 +26,8 @@ export const MaterialRequestForm: React.FC<MaterialRequestFormProps> = ({
   requesterId,
   onSuccess,
 }) => {
-  const [items, setItems] = useState<RequestItem[]>([]);
+  const emptyRow = (): RequestItem => ({ material_id: '', quantity_requested: 1 });
+  const [items, setItems] = useState<RequestItem[]>([emptyRow()]);
   const [notes, setNotes] = useState('');
   const todayStr = () => new Date().toLocaleDateString('en-CA');
   const plusDaysStr = (d: number) => new Date(Date.now() + d * 86400000).toLocaleDateString('en-CA');
@@ -54,14 +55,14 @@ export const MaterialRequestForm: React.FC<MaterialRequestFormProps> = ({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
-    if (items.length === 0) {
-      alert('Debe agregar al menos un material');
+    // Las filas que quedaron vacías simplemente se ignoran
+    const chosen = items.filter(item => item.material_id);
+    if (chosen.length === 0) {
+      alert('Busca y elige al menos un material');
       return;
     }
-
-    // Validate all items have material_id and quantity
-    if (items.some(item => !item.material_id || item.quantity_requested <= 0)) {
-      alert('Complete todos los campos correctamente');
+    if (chosen.some(item => item.quantity_requested <= 0)) {
+      alert('La cantidad debe ser 1 o más');
       return;
     }
 
@@ -74,14 +75,14 @@ export const MaterialRequestForm: React.FC<MaterialRequestFormProps> = ({
     try {
       await createRequest.mutateAsync({
         requester_id: requesterId,
-        items,
+        items: chosen,
         notes: notes.trim() || undefined,
         needed_by: neededBy || null,
         expected_return: expectedReturn || null,
       });
       
       // Reset form
-      setItems([]);
+      setItems([emptyRow()]);
       setNotes('');
       setNeededBy(todayStr());
       setExpectedReturn(plusDaysStr(7));
@@ -127,18 +128,12 @@ export const MaterialRequestForm: React.FC<MaterialRequestFormProps> = ({
                 {items.map((item, index) => (
                   <div key={index} className="flex gap-2 items-end">
                     <div className="flex-1">
-                      <Select value={item.material_id} onValueChange={(value) => updateItem(index, { material_id: value })}>
-                        <SelectTrigger className="h-9">
-                          <SelectValue placeholder="Seleccionar material" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {materials.map((material) => (
-                            <SelectItem key={material.id} value={material.id}>
-                              {material.name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                      <MaterialPicker
+                        items={materials}
+                        value={item.material_id}
+                        onChange={(id) => updateItem(index, { material_id: id })}
+                        takenIds={items.map(i => i.material_id).filter(Boolean)}
+                      />
                     </div>
                     <div className="w-24">
                       <Input
@@ -147,7 +142,8 @@ export const MaterialRequestForm: React.FC<MaterialRequestFormProps> = ({
                         value={item.quantity_requested}
                         onChange={(e) => updateItem(index, { quantity_requested: parseInt(e.target.value) || 1 })}
                         placeholder="Cantidad"
-                        className="h-9"
+                        aria-label="Cantidad"
+                        className="h-11 text-base"
                       />
                     </div>
                     <Button
@@ -155,7 +151,8 @@ export const MaterialRequestForm: React.FC<MaterialRequestFormProps> = ({
                       variant="ghost"
                       size="sm"
                       onClick={() => removeItem(index)}
-                      className="h-9 w-9 p-0 text-destructive"
+                      className="h-11 w-11 p-0 text-destructive"
+                      aria-label="Quitar"
                     >
                       <Trash2 className="h-4 w-4" />
                     </Button>
@@ -211,7 +208,7 @@ export const MaterialRequestForm: React.FC<MaterialRequestFormProps> = ({
             </Button>
             <Button
               type="submit"
-              disabled={isLoading || items.length === 0}
+              disabled={isLoading || !items.some(i => i.material_id)}
             >
               {isLoading ? 'Enviando...' : 'Enviar Solicitud'}
             </Button>
