@@ -5,7 +5,8 @@ import { Check, X, Clock, CheckCircle, Eye, Package, Download } from 'lucide-rea
 import { Button } from '@/components/ui/button';
 import { DataTable, Column } from '@/components/ui/data-table';
 import { Badge } from '@/components/ui/badge';
-import { useMaterialRequests, MaterialRequestWithItems } from '@/hooks/useDatabase';
+import { useMaterialRequests, useLoans, MaterialRequestWithItems } from '@/hooks/useDatabase';
+import { getReturnState } from './requestReturnState';
 
 interface MaterialRequestListProps {
   status?: string;
@@ -39,6 +40,18 @@ export const MaterialRequestList: React.FC<MaterialRequestListProps> = ({
   showPickupButton = false,
 }) => {
   const { data: requests = [], isLoading } = useMaterialRequests(status, requester_id);
+  const { data: allLoans = [] } = useLoans();
+
+  // Préstamos de herramientas agrupados por solicitud
+  const loansByRequest = useMemo(() => {
+    const map = new Map<string, typeof allLoans>();
+    for (const l of allLoans) {
+      const rid = (l as { request_id?: string | null }).request_id;
+      if (!rid) continue;
+      map.set(rid, [...(map.get(rid) || []), l]);
+    }
+    return map;
+  }, [allLoans]);
 
   // Filtrar por status exacto para asegurar que solo se muestren los que coinciden
   const filteredRequests = useMemo(() => {
@@ -79,6 +92,15 @@ export const MaterialRequestList: React.FC<MaterialRequestListProps> = ({
     );
   };
 
+  const renderStatus = (request: MaterialRequestWithItems) => {
+    if (request.status !== 'returned') return getStatusBadge(request.status);
+    const st = getReturnState(loansByRequest.get(request.id) || []);
+    return <Badge className={st.className}>{st.label}</Badge>;
+  };
+
+  const fmtDate = (d?: string | null) =>
+    d ? format(new Date(`${d}T12:00:00`), 'dd/MM/yyyy', { locale: es }) : '-';
+
   const columns: Column<MaterialRequestWithItems>[] = [
     {
       key: 'request_date',
@@ -108,9 +130,19 @@ export const MaterialRequestList: React.FC<MaterialRequestListProps> = ({
       ),
     },
     {
+      key: 'dates',
+      header: 'Para / Devolución',
+      render: (request) => (
+        <div className="text-sm leading-tight">
+          <p>{fmtDate(request.needed_by)}</p>
+          <p className="text-muted-foreground">{fmtDate(request.expected_return)}</p>
+        </div>
+      ),
+    },
+    {
       key: 'status',
       header: 'Estado',
-      render: (request) => getStatusBadge(request.status),
+      render: (request) => renderStatus(request),
     },
     {
       key: 'ready_status',

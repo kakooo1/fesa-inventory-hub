@@ -9,8 +9,10 @@ import {
 } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Check, X } from 'lucide-react';
-import { MaterialRequestWithItems } from '@/hooks/useDatabase';
+import { Check, X, RotateCcw } from 'lucide-react';
+import { MaterialRequestWithItems, useRequestLoans, useReturnLoan } from '@/hooks/useDatabase';
+import { useAuth } from '@/contexts/AuthContext';
+import { getReturnState } from './requestReturnState';
 
 interface RequestDetailDialogProps {
   request: MaterialRequestWithItems | null;
@@ -35,7 +37,21 @@ export const RequestDetailDialog: React.FC<RequestDetailDialogProps> = ({
   showApprovalButtons = false,
   showDispatchButtons = false,
 }) => {
+  const { userProfile } = useAuth();
+  const { data: loans = [] } = useRequestLoans(request?.id);
+  const returnLoan = useReturnLoan();
+  const canMarkReturned = userProfile?.role === 'admin' || userProfile?.role === 'bodeguero';
+
   if (!request) return null;
+
+  const fmtDay = (d?: string | null) =>
+    d ? format(new Date(`${d}T12:00:00`), 'dd/MM/yyyy', { locale: es }) : 'Sin fecha';
+
+  const handleMarkReturned = async (loan: (typeof loans)[number]) => {
+    const name = loan.item?.name || 'la herramienta';
+    if (!confirm(`¿Confirmas que se devolvió ${loan.quantity} x "${name}"?`)) return;
+    await returnLoan.mutateAsync({ id: loan.id, item_id: loan.item_id, quantity: loan.quantity });
+  };
 
   const getStatusBadge = (status: string) => {
     const variants: Record<string, 'default' | 'secondary' | 'destructive' | 'outline'> = {
@@ -53,6 +69,11 @@ export const RequestDetailDialog: React.FC<RequestDetailDialogProps> = ({
       dispatched: 'Despachada',
       completed: 'Completada',
     };
+
+    if (status === 'returned') {
+      const st = getReturnState(loans);
+      return <Badge className={st.className}>{st.label}</Badge>;
+    }
 
     return (
       <Badge variant={variants[status] || 'outline'}>
@@ -85,6 +106,14 @@ export const RequestDetailDialog: React.FC<RequestDetailDialogProps> = ({
                 {format(new Date(request.request_date), 'dd/MM/yyyy HH:mm', { locale: es })}
               </p>
             </div>
+            <div>
+              <p className="text-xs text-muted-foreground mb-1">Lo necesita para</p>
+              <p className="text-sm">{fmtDay(request.needed_by)}</p>
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground mb-1">Devolución de herramientas</p>
+              <p className="text-sm">{fmtDay(request.expected_return)}</p>
+            </div>
             {request.approved_date && (
               <div>
                 <p className="text-xs text-muted-foreground mb-1">Fecha de Aprobación</p>
@@ -105,7 +134,6 @@ export const RequestDetailDialog: React.FC<RequestDetailDialogProps> = ({
                     <th className="px-3 py-2 text-left font-medium">Material</th>
                     <th className="px-3 py-2 text-center font-medium">Solicitado</th>
                     <th className="px-3 py-2 text-center font-medium">Aprobado</th>
-                    <th className="px-3 py-2 text-center font-medium">Despachado</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -120,15 +148,73 @@ export const RequestDetailDialog: React.FC<RequestDetailDialogProps> = ({
                       <td className="px-3 py-2 text-center">
                         {item.quantity_approved !== null ? item.quantity_approved : '-'}
                       </td>
-                      <td className="px-3 py-2 text-center">
-                        {item.quantity_dispatched !== null ? item.quantity_dispatched : '-'}
-                      </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
           </div>
+
+          {/* Herramientas prestadas */}
+          {loans.length > 0 && (
+            <div>
+              <h3 className="font-semibold mb-3">Herramientas prestadas</h3>
+              <div className="border rounded-lg overflow-hidden">
+                <table className="w-full text-sm">
+                  <thead className="bg-muted/50 border-b">
+                    <tr>
+                      <th className="px-3 py-2 text-left font-medium">Herramienta</th>
+                      <th className="px-3 py-2 text-center font-medium">Cant.</th>
+                      <th className="px-3 py-2 text-left font-medium">Devolver antes de</th>
+                      <th className="px-3 py-2 text-left font-medium">Estado</th>
+                      {canMarkReturned && <th className="px-3 py-2" />}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {loans.map((loan) => {
+                      const overdue = !loan.returned_at && new Date(loan.expected_return) < new Date();
+                      return (
+                        <tr key={loan.id} className="border-b last:border-0">
+                          <td className="px-3 py-2">{loan.item?.name || 'Desconocida'}</td>
+                          <td className="px-3 py-2 text-center">{loan.quantity}</td>
+                          <td className="px-3 py-2">
+                            {format(new Date(loan.expected_return), 'dd/MM/yyyy', { locale: es })}
+                          </td>
+                          <td className="px-3 py-2">
+                            {loan.returned_at ? (
+                              <Badge className="bg-green-100 text-green-800">
+                                Devuelta {format(new Date(loan.returned_at), 'dd/MM', { locale: es })}
+                              </Badge>
+                            ) : overdue ? (
+                              <Badge className="bg-red-100 text-red-800">Vencida</Badge>
+                            ) : (
+                              <Badge className="bg-amber-100 text-amber-800">Pendiente</Badge>
+                            )}
+                          </td>
+                          {canMarkReturned && (
+                            <td className="px-3 py-2 text-right">
+                              {!loan.returned_at && (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className="gap-1"
+                                  disabled={returnLoan.isPending}
+                                  onClick={() => handleMarkReturned(loan)}
+                                >
+                                  <RotateCcw className="h-3.5 w-3.5" />
+                                  Marcar devuelto
+                                </Button>
+                              )}
+                            </td>
+                          )}
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
 
           {/* Notes */}
           {request.notes && (

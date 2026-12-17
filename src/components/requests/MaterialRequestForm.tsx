@@ -28,6 +28,10 @@ export const MaterialRequestForm: React.FC<MaterialRequestFormProps> = ({
 }) => {
   const [items, setItems] = useState<RequestItem[]>([]);
   const [notes, setNotes] = useState('');
+  const todayStr = () => new Date().toLocaleDateString('en-CA');
+  const plusDaysStr = (d: number) => new Date(Date.now() + d * 86400000).toLocaleDateString('en-CA');
+  const [neededBy, setNeededBy] = useState(todayStr());
+  const [expectedReturn, setExpectedReturn] = useState(plusDaysStr(7));
   const [isLoading, setIsLoading] = useState(false);
   
   const { data: materials = [] } = useInventoryItems();
@@ -61,17 +65,26 @@ export const MaterialRequestForm: React.FC<MaterialRequestFormProps> = ({
       return;
     }
 
+    if (expectedReturn && neededBy && expectedReturn < neededBy) {
+      alert('La fecha de devolución no puede ser anterior a la fecha en que lo necesitas');
+      return;
+    }
+
     setIsLoading(true);
     try {
       await createRequest.mutateAsync({
         requester_id: requesterId,
         items,
         notes: notes.trim() || undefined,
+        needed_by: neededBy || null,
+        expected_return: expectedReturn || null,
       });
       
       // Reset form
       setItems([]);
       setNotes('');
+      setNeededBy(todayStr());
+      setExpectedReturn(plusDaysStr(7));
       onOpenChange(false);
       onSuccess?.();
     } catch (error) {
@@ -152,11 +165,34 @@ export const MaterialRequestForm: React.FC<MaterialRequestFormProps> = ({
             )}
           </div>
 
+          {/* Fechas */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium mb-2">¿Para cuándo lo necesitas?</label>
+              <Input
+                type="date"
+                value={neededBy}
+                min={todayStr()}
+                onChange={(e) => setNeededBy(e.target.value)}
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium mb-2">Fecha de devolución</label>
+              <Input
+                type="date"
+                value={expectedReturn}
+                min={neededBy || todayStr()}
+                onChange={(e) => setExpectedReturn(e.target.value)}
+              />
+              <p className="text-xs text-muted-foreground mt-1">Solo aplica a herramientas (se prestan y se devuelven).</p>
+            </div>
+          </div>
+
           {/* Notes */}
           <div>
             <label className="block text-sm font-medium mb-2">Notas (opcional)</label>
             <Textarea
-              placeholder="Agrrega notas adicionales sobre la solicitud..."
+              placeholder="Agrega notas adicionales sobre la solicitud..."
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               rows={3}
