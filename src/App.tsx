@@ -15,7 +15,6 @@ import Clothing from "./pages/Clothing";
 import EPP from "./pages/EPP";
 import Tools from "./pages/Tools";
 import Equipments from "./pages/Equipments";
-import Repairs from "./pages/Repairs";
 import ImportData from "./pages/ImportData";
 import Loans from "./pages/Loans";
 import MaterialRequests from "./pages/MaterialRequests";
@@ -125,14 +124,6 @@ function AppRoutes() {
         element={
           <ProtectedRoute allowedRoles={['admin', 'bodeguero', 'supervisor']}>
             <Equipments />
-          </ProtectedRoute>
-        } 
-      />
-      <Route 
-        path="/repairs" 
-        element={
-          <ProtectedRoute allowedRoles={['admin', 'supervisor', 'technician']}>
-            <Repairs />
           </ProtectedRoute>
         } 
       />
