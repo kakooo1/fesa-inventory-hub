@@ -91,7 +91,7 @@ function NavContent({ collapsed, onNavigate }: NavContentProps) {
                 isActive && "animate-pulse-glow"
               )} />
               {!collapsed && (
-                <span className="font-medium truncate">
+                <span className="font-medium leading-tight">
                   {userProfile?.role === 'supervisor' && item.supervisorLabel ? item.supervisorLabel : userProfile?.role === 'technician' && item.technicianLabel ? item.technicianLabel : item.name}
                 </span>
               )}
