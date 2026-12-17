@@ -688,6 +688,12 @@ export interface MaterialRequest {
   picked_up_date: string | null;
   needed_by: string | null;
   expected_return: string | null;
+  picked_up_by?: string | null;
+  picked_up_at?: string | null;
+  rejected_date?: string | null;
+  receiver_name?: string | null;
+  receiver_signature?: string | null;
+  deliverer_signature?: string | null;
   notes: string | null;
   created_at: string;
   updated_at: string;
