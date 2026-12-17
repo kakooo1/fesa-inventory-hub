@@ -34,7 +34,7 @@ const navigation = [
   { name: 'Préstamos', href: '/loans', icon: HandCoins, rolesAllowed: ['admin', 'supervisor', 'bodeguero'] },
   { name: 'Solicitudes', href: '/material-requests', icon: FileText, rolesAllowed: ['admin', 'supervisor', 'bodeguero', 'technician'] },
   { name: 'Vehículos', href: '/vehicles', icon: Truck, rolesAllowed: ['admin', 'bodeguero', 'supervisor'] },
-  { name: 'Importar Datos', href: '/import-data', icon: Download, adminOnly: true },
+  { name: 'Importar Datos', href: '/import-data', icon: Download, rolesAllowed: ['admin', 'bodeguero'] },
   { name: 'Notificaciones', href: '/notifications', icon: Bell, rolesAllowed: ['admin', 'supervisor', 'technician', 'bodeguero'] },
   { name: 'Usuarios', href: '/users', icon: Users, adminOnly: true },
 ];
