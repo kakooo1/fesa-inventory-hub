@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { 
   Package, 
@@ -16,8 +15,10 @@ import {
   Hammer,
   Download,
   Shirt,
-  Shield
+  Shield,
+  Menu
 } from 'lucide-react';
+import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
 import fesaLogo from '@/assets/fesa-logo.png';
@@ -39,8 +40,13 @@ const navigation = [
   { name: 'Usuarios', href: '/users', icon: Users, adminOnly: true },
 ];
 
-export function Sidebar() {
-  const [collapsed, setCollapsed] = useState(false);
+interface NavContentProps {
+  collapsed: boolean;
+  onNavigate?: () => void;
+}
+
+/** Logo, enlaces y usuario. Se usa en el menú fijo (computador) y en el panel (teléfono). */
+function NavContent({ collapsed, onNavigate }: NavContentProps) {
   const location = useLocation();
   const { userProfile, signOut } = useAuth();
 
@@ -51,15 +57,12 @@ export function Sidebar() {
   });
 
   return (
-    <aside className={cn(
-      "fixed left-0 top-0 h-screen bg-sidebar text-sidebar-foreground transition-all duration-300 z-50 flex flex-col shadow-2xl",
-      collapsed ? "w-20" : "w-64"
-    )}>
+    <>
       {/* Logo */}
-      <div className="flex items-center justify-center h-20 border-b border-sidebar-border">
-        <img 
-          src={collapsed ? fesaIcon : fesaLogo} 
-          alt="FESA" 
+      <div className="flex items-center justify-center h-20 shrink-0 border-b border-sidebar-border">
+        <img
+          src={collapsed ? fesaIcon : fesaLogo}
+          alt="FESA"
           className={cn(
             "transition-all duration-300",
             collapsed ? "h-10 w-10 object-contain" : "h-10"
@@ -75,10 +78,13 @@ export function Sidebar() {
             <Link
               key={item.name}
               to={item.href}
+              onClick={onNavigate}
+              title={collapsed ? item.name : undefined}
               className={cn(
                 "flex items-center gap-3 px-4 py-3 rounded-lg transition-all duration-200 group",
-                isActive 
-                  ? "bg-sidebar-primary text-sidebar-primary-foreground shadow-lg" 
+                collapsed && "justify-center px-0",
+                isActive
+                  ? "bg-sidebar-primary text-sidebar-primary-foreground shadow-lg"
                   : "hover:bg-sidebar-accent text-sidebar-foreground/80 hover:text-sidebar-foreground"
               )}
             >
@@ -99,7 +105,7 @@ export function Sidebar() {
       {/* User info */}
       {userProfile && (
         <div className={cn(
-          "px-3 py-4 border-t border-sidebar-border",
+          "px-3 py-4 shrink-0 border-t border-sidebar-border",
           collapsed ? "text-center" : ""
         )}>
           {!collapsed && (
@@ -121,14 +127,65 @@ export function Sidebar() {
           </button>
         </div>
       )}
+    </>
+  );
+}
+
+interface SidebarProps {
+  collapsed: boolean;
+  onToggle: () => void;
+}
+
+/** Menú fijo a la izquierda. Solo en pantallas grandes (lg, 1024px o más). */
+export function Sidebar({ collapsed, onToggle }: SidebarProps) {
+  return (
+    <aside className={cn(
+      "fixed left-0 top-0 h-screen bg-sidebar text-sidebar-foreground transition-all duration-300 z-50 hidden lg:flex flex-col shadow-2xl",
+      collapsed ? "w-20" : "w-64"
+    )}>
+      <NavContent collapsed={collapsed} />
 
       {/* Collapse button */}
       <button
-        onClick={() => setCollapsed(!collapsed)}
+        onClick={onToggle}
+        aria-label={collapsed ? 'Expandir menú' : 'Contraer menú'}
         className="absolute -right-3 top-24 bg-primary text-primary-foreground rounded-full p-1.5 shadow-lg hover:scale-110 transition-transform"
       >
         {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
       </button>
     </aside>
+  );
+}
+
+interface MobileNavProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}
+
+/** Barra superior con botón de menú. Solo en teléfonos y tablets (menos de 1024px). */
+export function MobileNav({ open, onOpenChange }: MobileNavProps) {
+  return (
+    <>
+      <header className="lg:hidden fixed top-0 inset-x-0 z-40 h-14 flex items-center gap-3 px-3 bg-sidebar text-sidebar-foreground shadow-md">
+        <button
+          onClick={() => onOpenChange(true)}
+          aria-label="Abrir menú"
+          className="p-2 -ml-1 rounded-lg hover:bg-sidebar-accent"
+        >
+          <Menu className="h-6 w-6" />
+        </button>
+        <img src={fesaLogo} alt="FESA" className="h-8" />
+      </header>
+
+      <Sheet open={open} onOpenChange={onOpenChange}>
+        <SheetContent
+          side="left"
+          className="w-72 max-w-[85vw] p-0 flex flex-col bg-sidebar text-sidebar-foreground border-sidebar-border"
+        >
+          <SheetTitle className="sr-only">Menú</SheetTitle>
+          <NavContent collapsed={false} onNavigate={() => onOpenChange(false)} />
+        </SheetContent>
+      </Sheet>
+    </>
   );
 }
