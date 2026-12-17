@@ -227,6 +227,26 @@ export function useDeleteInventoryItem() {
 }
 
 // ============ LOANS ============
+/** Préstamos generados por una solicitud (herramientas). */
+export function useRequestLoans(requestId: string | null | undefined) {
+  return useQuery({
+    queryKey: ['loans', 'request', requestId],
+    enabled: !!requestId,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('loans')
+        .select('*, inventory_items(*)')
+        .eq('request_id' as never, requestId as never)
+        .order('borrowed_at', { ascending: true });
+      if (error) throw error;
+      return (data || []).map(loan => ({
+        ...loan,
+        item: loan.inventory_items as InventoryItem,
+      })) as unknown as (Loan & { item: InventoryItem; request_id: string | null })[];
+    },
+  });
+}
+
 export function useLoans() {
   return useQuery({
     queryKey: ['loans'],
@@ -658,7 +678,7 @@ export function useCreateUser() {
 export interface MaterialRequest {
   id: string;
   requester_id: string;
-  status: 'pending' | 'approved' | 'rejected' | 'dispatched' | 'completed';
+  status: 'pending' | 'approved' | 'rejected' | 'dispatched' | 'returned' | 'completed';
   request_date: string;
   approved_by: string | null;
   approved_date: string | null;
@@ -666,6 +686,8 @@ export interface MaterialRequest {
   ready_for_pickup_date: string | null;
   picked_up: boolean;
   picked_up_date: string | null;
+  needed_by: string | null;
+  expected_return: string | null;
   notes: string | null;
   created_at: string;
   updated_at: string;
@@ -774,15 +796,25 @@ export function useCreateMaterialRequest() {
       requester_id,
       items,
       notes,
+      needed_by,
+      expected_return,
     }: {
       requester_id: string;
       items: Array<{ material_id: string; quantity_requested: number; notes?: string }>;
       notes?: string;
+      needed_by?: string | null;
+      expected_return?: string | null;
     }) => {
       // Create the request
       const { data: request, error: requestError } = await supabase
         .from('material_requests')
-        .insert({ requester_id, notes, status: 'pending' })
+        .insert({
+          requester_id,
+          notes,
+          status: 'pending',
+          needed_by: needed_by || null,
+          expected_return: expected_return || null,
+        } as never)
         .select()
         .single();
 
