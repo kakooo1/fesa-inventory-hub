@@ -180,6 +180,7 @@ export function MobileNav({ open, onOpenChange }: MobileNavProps) {
       <Sheet open={open} onOpenChange={onOpenChange}>
         <SheetContent
           side="left"
+          onOpenAutoFocus={(e) => e.preventDefault()}
           className="w-72 max-w-[85vw] p-0 flex flex-col bg-sidebar text-sidebar-foreground border-sidebar-border"
         >
           <SheetTitle className="sr-only">Menú</SheetTitle>
