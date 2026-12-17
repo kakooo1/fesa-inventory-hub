@@ -46,7 +46,7 @@ export async function onRequestPost(context) {
 
     // Get Supabase credentials from environment
     const SUPABASE_URL = env.VITE_SUPABASE_URL;
-    const SUPABASE_SERVICE_ROLE_KEY = env.VITE_SUPABASE_SERVICE_ROLE_KEY;
+    const SUPABASE_SERVICE_ROLE_KEY = env.SUPABASE_SERVICE_ROLE_KEY || env.VITE_SUPABASE_SERVICE_ROLE_KEY;
     const SUPABASE_ANON_KEY = env.VITE_SUPABASE_PUBLISHABLE_KEY;
 
     if (!SUPABASE_SERVICE_ROLE_KEY) {
