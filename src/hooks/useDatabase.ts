@@ -1,6 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
-import { supabaseAdmin } from '@/integrations/supabase/admin';
 import { toast } from 'sonner';
 
 export interface InventoryItem {
@@ -74,6 +73,59 @@ export interface UserRole {
   id: string;
   user_id: string;
   role: 'admin' | 'supervisor' | 'technician' | 'bodeguero';
+}
+
+
+// ============ ALERTAS (helpers) ============
+type AppRole = 'admin' | 'supervisor' | 'technician' | 'bodeguero';
+interface AlertInput {
+  title: string;
+  description: string;
+  type?: 'material_request' | 'vehicle_report' | 'loan';
+  requestId?: string | null;
+  createdBy?: string | null;
+}
+
+/** Alerta para todos los usuarios de un rol. Nunca interrumpe el flujo si falla. */
+async function notifyRole(role: AppRole, a: AlertInput) {
+  const { error } = await supabase.from('notifications').insert({
+    recipient_role: role,
+    title: a.title,
+    message: a.description,
+    description: a.description,
+    notification_type: a.type ?? 'material_request',
+    material_request_id: a.requestId ?? null,
+    created_by: a.createdBy ?? null,
+  } as never);
+  if (error) console.error('No se pudo crear la alerta:', error.message);
+}
+
+/** Alerta solo para una persona (la ve únicamente ella). */
+async function notifyUser(userId: string, a: AlertInput) {
+  const { data: r } = await supabase.from('user_roles').select('role').eq('user_id', userId).maybeSingle();
+  if (!r?.role) return;
+  const { error } = await supabase.from('notifications').insert({
+    recipient_role: r.role,
+    recipient_id: userId,
+    title: a.title,
+    message: a.description,
+    description: a.description,
+    notification_type: a.type ?? 'material_request',
+    material_request_id: a.requestId ?? null,
+    created_by: a.createdBy ?? null,
+  } as never);
+  if (error) console.error('No se pudo crear la alerta:', error.message);
+}
+
+async function getProfileName(userId: string) {
+  const { data } = await supabase.from('profiles').select('name').eq('user_id', userId).maybeSingle();
+  return data?.name || 'Un usuario';
+}
+
+/** Genera alertas de préstamos vencidos (una sola vez por préstamo). */
+export async function checkOverdueLoans() {
+  const { error } = await supabase.rpc('notify_overdue_loans' as never);
+  if (error) console.error('No se pudieron revisar préstamos vencidos:', error.message);
 }
 
 // ============ INVENTORY ITEMS ============
@@ -276,10 +328,15 @@ export function useReturnLoan() {
             quantity_change: quantity,
             previous_quantity: item.available_quantity,
             new_quantity: newAvailableQty,
-            operation_type: 'return',
-            performed_by: loan.borrowed_by,
+            change_type: 'return',
+            changed_by: (await supabase.auth.getUser()).data.user?.id ?? null,
             notes: `Devolución de préstamo #${id.slice(0, 8)}`,
-          });
+          } as never);
+
+        const who = (loan as { borrower_name?: string | null }).borrower_name || loan.borrowed_by;
+        const msg = `${who} devolvió ${quantity} x "${item.name}"`;
+        await notifyRole('bodeguero', { title: 'Herramienta devuelta', description: msg, type: 'loan' });
+        await notifyRole('admin', { title: 'Herramienta devuelta', description: msg, type: 'loan' });
       }
     },
     onSuccess: () => {
@@ -565,87 +622,26 @@ export function useCreateUser() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async ({ email, password, name, role }: { email: string; password: string; name: string; role: 'admin' | 'supervisor' | 'technician' | 'bodeguero' }) => {
-      // Check if we're in production (Cloudflare Pages) or development
-      const isProduction = !supabaseAdmin;
+      // La creación de usuarios requiere la service role key, que nunca debe ir en el navegador.
+      // Se delega a la Cloudflare Pages Function /api/create-user.
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) throw new Error('No estás autenticado');
 
-      if (isProduction) {
-        // Use Cloudflare Pages Function for production
-        const { data: { session } } = await supabase.auth.getSession();
-        if (!session) throw new Error('No estás autenticado');
+      const response = await fetch('/api/create-user', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${session.access_token}`,
+        },
+        body: JSON.stringify({ email, password, name, role }),
+      });
 
-        const response = await fetch('/api/create-user', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${session.access_token}`,
-          },
-          body: JSON.stringify({ email, password, name, role }),
-        });
-
-        const data = await response.json();
-
-        if (!response.ok) {
-          throw new Error(data.error || 'Error al crear usuario');
-        }
-
-        return data.user;
-      } else {
-        // Use admin client for development
-        // 1. Create auth user with metadata using admin client
-        const { data: authData, error: authError } = await supabaseAdmin.auth.admin.createUser({
-          email,
-          password,
-          email_confirm: true,
-          user_metadata: {
-            name,
-          },
-        });
-
-        if (authError) throw authError;
-        if (!authData.user) throw new Error('No se pudo crear el usuario');
-
-        const userId = authData.user.id;
-
-        // 2. Wait longer for the trigger to create the profile and initial role
-        await new Promise(resolve => setTimeout(resolve, 2000));
-
-        // 3. Update profile with correct name using admin client
-        const { error: profileError } = await supabaseAdmin
-          .from('profiles')
-          .update({
-            name,
-            active: true,
-          })
-          .eq('user_id', userId);
-
-        if (profileError) {
-          console.error('Error updating profile:', profileError);
-        }
-
-        // 4. Delete ALL existing roles (including any created by triggers)
-        await supabaseAdmin
-          .from('user_roles')
-          .delete()
-          .eq('user_id', userId);
-
-        // Small delay to ensure delete completes
-        await new Promise(resolve => setTimeout(resolve, 300));
-
-        // 5. Insert the correct role specified by admin
-        const { error: roleError } = await supabaseAdmin
-          .from('user_roles')
-          .insert({
-            user_id: userId,
-            role,
-          });
-
-        if (roleError) {
-          console.error('Error inserting role:', roleError);
-          throw new Error('Error al asignar el rol: ' + roleError.message);
-        }
-
-        return authData.user;
+      const data = await response.json();
+      if (!response.ok) {
+        throw new Error(data.error || 'Error al crear usuario');
       }
+
+      return data.user;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['profiles'] });
@@ -806,21 +802,16 @@ export function useCreateMaterialRequest() {
 
       if (itemsError) throw itemsError;
 
-      // Create notifications - only notify ADMIN about new requests
-      const notificationData = {
-        title: 'Nueva Solicitud de Materiales',
-        description: notes || 'Se ha creado una nueva solicitud de materiales',
-        notification_type: 'material_request' as const,
-        vehicle_id: null,
-        material_request_id: request.id,
-        created_by: requester_id,
+      // Avisar al jefe (aprueba) y al bodeguero (ve lo que viene)
+      const requesterName = await getProfileName(requester_id);
+      const alert = {
+        title: 'Nueva solicitud de materiales',
+        description: `${requesterName} pidió ${items.length} producto(s)${notes ? `: ${notes}` : ''}`,
+        requestId: request.id,
+        createdBy: requester_id,
       };
-
-      // Notify only ADMIN
-      await supabase.from('notifications').insert({
-        ...notificationData,
-        recipient_role: 'admin',
-      });
+      await notifyRole('admin', alert);
+      await notifyRole('bodeguero', alert);
 
       return request;
     },
@@ -891,56 +882,11 @@ export function useApproveMaterialRequest() {
             quantity_change: -approvedQty,
             previous_quantity: material.available_quantity,
             new_quantity: newAvailableQty,
-            operation_type: 'approval',
-            related_request_id: requestId,
-            performed_by: approvedBy,
-            notes: `Aprobación de solicitud para ${approvedQty} unidades`,
-          });
+            change_type: 'request_approved',
+            changed_by: approvedBy,
+            notes: `Solicitud #${requestId.slice(0, 8)}: ${approvedQty} unidades`,
+          } as never);
 
-        // If it's a TOOL, create a LOAN automatically
-        if (material.category === 'tool') {
-          const expectedReturnDate = new Date();
-          expectedReturnDate.setDate(expectedReturnDate.getDate() + 30); // Default: 30 days
-
-          // Get borrower name from profiles
-          const { data: borrowerProfile } = await supabase
-            .from('profiles')
-            .select('name')
-            .eq('user_id', request.requester_id)
-            .single();
-
-          const borrowerName = borrowerProfile?.name || request.requester_id;
-
-          await supabase.from('loans').insert({
-            item_id: material.id,
-            quantity: approvedQty,
-            borrowed_by: request.requester_id,
-            borrower_name: borrowerName,
-            borrowed_at: new Date().toISOString(),
-            expected_return: expectedReturnDate.toISOString(),
-            notes: `Préstamo automático de solicitud #${requestId.slice(0, 8)}`,
-            created_by: approvedBy,
-          });
-
-          // Notify the borrower that a tool loan was created
-          const { data: borrowerRole } = await supabase
-            .from('user_roles')
-            .select('role')
-            .eq('user_id', request.requester_id)
-            .single();
-
-          if (borrowerRole?.role === 'supervisor') {
-            await supabase.from('notifications').insert({
-              title: 'Herramienta Agregada a Tus Préstamos',
-              description: `La herramienta "${material.name}" (${approvedQty} unidades) ha sido agregada automáticamente a tus préstamos con vencimiento en 30 días`,
-              notification_type: 'material_request',
-              vehicle_id: null,
-              material_request_id: requestId,
-              created_by: approvedBy,
-              recipient_role: 'supervisor',
-            });
-          }
-        }
       }
 
       // Update request status
@@ -957,39 +903,19 @@ export function useApproveMaterialRequest() {
 
       if (updateError) throw updateError;
 
-      // Create notifications when request is approved
-      // 1. Notify BODEGUERO to prepare for dispatch
-      await supabase.from('notifications').insert({
-        title: 'Solicitud Aprobada - Lista para Despacho',
-        description: 'Una solicitud de materiales ha sido aprobada y está lista para preparar el despacho',
-        notification_type: 'material_request',
-        vehicle_id: null,
-        material_request_id: requestId,
-        created_by: approvedBy,
-        recipient_role: 'bodeguero',
+      // Avisar al bodeguero (prepara) y a quien pidió (ya está aprobada)
+      await notifyRole('bodeguero', {
+        title: 'Solicitud aprobada: preparar despacho',
+        description: `La solicitud #${requestId.slice(0, 8)} fue aprobada. Prepara los materiales para retiro.`,
+        requestId,
+        createdBy: approvedBy,
       });
-
-      // 2. Notify SUPERVISOR (if they created the request) that their request is approved
-      if (request.requester_id) {
-        // Get requester role to see if they are supervisor
-        const { data: requesterRole } = await supabase
-          .from('user_roles')
-          .select('role')
-          .eq('user_id', request.requester_id)
-          .single();
-
-        if (requesterRole?.role === 'supervisor') {
-          await supabase.from('notifications').insert({
-            title: 'Tu Solicitud de Materiales Fue Aprobada',
-            description: 'Tu solicitud ha sido aprobada. El bodeguero está preparando los materiales para retiro',
-            notification_type: 'material_request',
-            vehicle_id: null,
-            material_request_id: requestId,
-            created_by: approvedBy,
-            recipient_role: 'supervisor',
-          });
-        }
-      }
+      await notifyUser(request.requester_id, {
+        title: 'Tu solicitud fue aprobada',
+        description: 'El bodeguero está preparando tus materiales. Te avisaremos cuando estén listos para retiro.',
+        requestId,
+        createdBy: approvedBy,
+      });
 
       return updatedRequest;
     },
@@ -1015,14 +941,20 @@ export function useRejectMaterialRequest() {
         .from('material_requests')
         .update({
           status: 'rejected',
-          approved_by: rejectedBy,
-          approved_date: new Date().toISOString(),
+          rejected_by: rejectedBy,
+          rejected_date: new Date().toISOString(),
         })
         .eq('id', requestId)
         .select()
         .single();
 
       if (error) throw error;
+      await notifyUser(data.requester_id, {
+        title: 'Tu solicitud fue rechazada',
+        description: `La solicitud #${requestId.slice(0, 8)} no fue aprobada. Consulta con tu jefe.`,
+        requestId,
+        createdBy: rejectedBy,
+      });
       return data;
     },
     onSuccess: () => {
@@ -1100,7 +1032,13 @@ export interface Notification {
   recipient_id: string | null;
   title: string;
   message: string;
+  description: string | null;
+  notification_type: 'material_request' | 'vehicle_report' | 'loan' | null;
+  vehicle_id: string | null;
+  material_request_id: string | null;
+  created_by: string | null;
   read: boolean;
+  read_at: string | null;
   created_at: string;
 }
 
@@ -1155,7 +1093,7 @@ export function useMarkNotificationAsRead() {
     mutationFn: async ({ notificationId, userId }: { notificationId: string; userId: string }) => {
       const { data, error } = await supabase
         .from('notifications')
-        .update({ read: true })
+        .update({ read: true, read_at: new Date().toISOString() } as never)
         .eq('id', notificationId)
         .select()
         .single();
@@ -1182,12 +1120,12 @@ export function useMarkReadyForPickup() {
 
       if (requestError) throw requestError;
 
-      // Update request status
       const { data: updatedRequest, error: updateError } = await supabase
         .from('material_requests')
         .update({
           ready_for_pickup: true,
-          ready_for_pickup_date: new Date().toISOString(),
+          marked_ready_by: markedBy,
+          marked_ready_at: new Date().toISOString(),
         })
         .eq('id', requestId)
         .select()
@@ -1195,26 +1133,12 @@ export function useMarkReadyForPickup() {
 
       if (updateError) throw updateError;
 
-      // Notify supervisor that their request is ready for pickup
-      if (request.requester_id) {
-        const { data: requesterRole } = await supabase
-          .from('user_roles')
-          .select('role')
-          .eq('user_id', request.requester_id)
-          .single();
-
-        if (requesterRole?.role === 'supervisor') {
-          await supabase.from('notifications').insert({
-            title: 'Tu Solicitud está Lista para Retiro',
-            description: 'Los materiales solicitados están listos y disponibles para retiro',
-            notification_type: 'material_request',
-            vehicle_id: null,
-            material_request_id: requestId,
-            created_by: markedBy,
-            recipient_role: 'supervisor',
-          });
-        }
-      }
+      await notifyUser(request.requester_id, {
+        title: 'Tus materiales están listos para retiro',
+        description: `Pasa a bodega a retirar la solicitud #${requestId.slice(0, 8)}.`,
+        requestId,
+        createdBy: markedBy,
+      });
 
       return updatedRequest;
     },
@@ -1233,64 +1157,12 @@ export function useMarkReadyForPickup() {
 export function useMarkAsPickedUp() {
   const queryClient = useQueryClient();
   return useMutation({
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
     mutationFn: async ({ requestId, pickedUpBy }: { requestId: string; pickedUpBy: string }) => {
-      // Get the request with all its items
-      const { data: request, error: requestError } = await supabase
-        .from('material_requests')
-        .select(`
-          *,
-          material_request_items(
-            id,
-            material_id,
-            quantity_approved,
-            inventory_items(id, name, category)
-          )
-        `)
-        .eq('id', requestId)
-        .single();
-
-      if (requestError) throw requestError;
-      if (!request) throw new Error('Solicitud no encontrada');
-
-      // Create loans for tools
-      if (request.material_request_items) {
-        for (const item of request.material_request_items) {
-          const inventoryItem = item.inventory_items as any;
-          
-          // If it's a tool, create a loan
-          if (inventoryItem && inventoryItem.category === 'tool') {
-            const { error: loanError } = await supabase
-              .from('loans')
-              .insert({
-                item_id: inventoryItem.id,
-                quantity: item.quantity_approved || 0,
-                borrowed_by: pickedUpBy,
-                borrowed_at: new Date().toISOString(),
-                expected_return: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(), // 30 days default
-                notes: `Prestado desde solicitud de materiales #${requestId}`,
-                created_by: pickedUpBy,
-              });
-
-            if (loanError) throw loanError;
-          }
-        }
-      }
-
-      // Update request status to returned and mark as picked up
-      const { data: updatedRequest, error: updateError } = await supabase
-        .from('material_requests')
-        .update({
-          status: 'returned',
-          picked_up: true,
-          picked_up_date: new Date().toISOString(),
-        })
-        .eq('id', requestId)
-        .select()
-        .single();
-
-      if (updateError) throw updateError;
-
-      return updatedRequest;
+      // Marca la solicitud como retirada y deja las herramientas como préstamo a nombre de quien pidió
+      const { error } = await supabase.rpc('mark_request_picked_up' as never, { p_request_id: requestId } as never);
+      if (error) throw error;
+      return { id: requestId };
     },
     onSuccess: () => {
       // Invalidar todas las queries relacionadas
