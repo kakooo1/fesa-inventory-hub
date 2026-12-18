@@ -64,6 +64,7 @@ export interface Profile {
   user_id: string;
   name: string;
   email: string;
+  username?: string | null;
   active: boolean;
   created_at: string;
   updated_at: string;
@@ -569,12 +570,19 @@ export function useCurrentUserProfile() {
 export function useUpdateProfile() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ userId, name, active }: { userId: string; name: string; active: boolean }) => {
-      const { error } = await supabase
+    mutationFn: async ({ userId, name, active, username }: { userId: string; name: string; active: boolean; username?: string }) => {
+      const changes: Record<string, unknown> = { name, active };
+      if (username !== undefined) changes.username = username.trim().toLowerCase();
+      const { data, error } = await supabase
         .from('profiles')
-        .update({ name, active })
-        .eq('user_id', userId);
-      if (error) throw error;
+        .update(changes as never)
+        .eq('user_id', userId)
+        .select('id');
+      if (error) {
+        if (error.code === '23505') throw new Error('Ese nombre de usuario ya está en uso. Elige otro.');
+        throw error;
+      }
+      if (!data || data.length === 0) throw new Error('No tienes permiso para modificar este usuario');
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['profiles'] });
@@ -641,7 +649,7 @@ export function useDeleteUser() {
 export function useCreateUser() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ email, password, name, role }: { email: string; password: string; name: string; role: 'admin' | 'supervisor' | 'technician' | 'bodeguero' }) => {
+    mutationFn: async ({ username, email, password, name, role }: { username: string; email?: string; password: string; name: string; role: 'admin' | 'supervisor' | 'technician' | 'bodeguero' }) => {
       // La creación de usuarios requiere la service role key, que nunca debe ir en el navegador.
       // Se delega a la Cloudflare Pages Function /api/create-user.
       const { data: { session } } = await supabase.auth.getSession();
@@ -653,7 +661,7 @@ export function useCreateUser() {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${session.access_token}`,
         },
-        body: JSON.stringify({ email, password, name, role }),
+        body: JSON.stringify({ username, email, password, name, role }),
       });
 
       const data = await response.json();
