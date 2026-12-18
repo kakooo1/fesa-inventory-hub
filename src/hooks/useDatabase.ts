@@ -2,6 +2,13 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 
+/** "N° 12" de una solicitud (o "#abcd1234" si es antigua). */
+async function reqLabel(id: string): Promise<string> {
+  const { data } = await supabase.from('material_requests').select('folio' as never).eq('id', id).maybeSingle();
+  const f = (data as { folio?: number | null } | null)?.folio;
+  return f != null ? `N° ${f}` : `#${id.slice(0, 8)}`;
+}
+
 export interface InventoryItem {
   id: string;
   name: string;
@@ -711,6 +718,7 @@ export interface MaterialRequest {
   needed_by: string | null;
   expected_return: string | null;
   task_number?: string | null;
+  folio?: number | null;
   picked_up_by?: string | null;
   picked_up_at?: string | null;
   rejected_date?: string | null;
@@ -948,7 +956,7 @@ export function useApproveMaterialRequest() {
             new_quantity: newAvailableQty,
             change_type: 'request_approved',
             changed_by: approvedBy,
-            notes: `Solicitud #${requestId.slice(0, 8)}: ${approvedQty} unidades`,
+            notes: `Solicitud ${await reqLabel(requestId)}: ${approvedQty} unidades`,
           } as never);
 
       }
@@ -970,7 +978,7 @@ export function useApproveMaterialRequest() {
       // Avisar al bodeguero (prepara) y a quien pidió (ya está aprobada)
       await notifyRole('bodeguero', {
         title: 'Solicitud aprobada: preparar despacho',
-        description: `La solicitud #${requestId.slice(0, 8)} fue aprobada. Prepara los materiales para retiro.`,
+        description: `La solicitud ${await reqLabel(requestId)} fue aprobada. Prepara los materiales para retiro.`,
         requestId,
         createdBy: approvedBy,
       });
@@ -1015,7 +1023,7 @@ export function useRejectMaterialRequest() {
       if (error) throw error;
       await notifyUser(data.requester_id, {
         title: 'Tu solicitud fue rechazada',
-        description: `La solicitud #${requestId.slice(0, 8)} no fue aprobada. Consulta con tu jefe.`,
+        description: `La solicitud ${await reqLabel(requestId)} no fue aprobada. Consulta con tu jefe.`,
         requestId,
         createdBy: rejectedBy,
       });
@@ -1199,7 +1207,7 @@ export function useMarkReadyForPickup() {
 
       await notifyUser(request.requester_id, {
         title: 'Tus materiales están listos para retiro',
-        description: `Pasa a bodega a retirar la solicitud #${requestId.slice(0, 8)}.`,
+        description: `Pasa a bodega a retirar la solicitud ${await reqLabel(requestId)}.`,
         requestId,
         createdBy: markedBy,
       });
