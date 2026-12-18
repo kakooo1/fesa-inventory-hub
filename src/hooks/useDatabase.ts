@@ -82,13 +82,14 @@ type AppRole = 'admin' | 'supervisor' | 'technician' | 'bodeguero';
 interface AlertInput {
   title: string;
   description: string;
-  type?: 'material_request' | 'vehicle_report' | 'loan';
+  type?: 'material_request' | 'vehicle_report' | 'loan' | 'leave';
   requestId?: string | null;
+  leaveRequestId?: string | null;
   createdBy?: string | null;
 }
 
 /** Alerta para todos los usuarios de un rol. Nunca interrumpe el flujo si falla. */
-async function notifyRole(role: AppRole, a: AlertInput) {
+export async function notifyRole(role: AppRole, a: AlertInput) {
   const { error } = await supabase.from('notifications').insert({
     recipient_role: role,
     title: a.title,
@@ -96,13 +97,14 @@ async function notifyRole(role: AppRole, a: AlertInput) {
     description: a.description,
     notification_type: a.type ?? 'material_request',
     material_request_id: a.requestId ?? null,
+    leave_request_id: a.leaveRequestId ?? null,
     created_by: a.createdBy ?? null,
   } as never);
   if (error) console.error('No se pudo crear la alerta:', error.message);
 }
 
 /** Alerta solo para una persona (la ve únicamente ella). */
-async function notifyUser(userId: string, a: AlertInput) {
+export async function notifyUser(userId: string, a: AlertInput) {
   const { data: r } = await supabase.from('user_roles').select('role').eq('user_id', userId).maybeSingle();
   if (!r?.role) return;
   const { error } = await supabase.from('notifications').insert({
@@ -113,6 +115,7 @@ async function notifyUser(userId: string, a: AlertInput) {
     description: a.description,
     notification_type: a.type ?? 'material_request',
     material_request_id: a.requestId ?? null,
+    leave_request_id: a.leaveRequestId ?? null,
     created_by: a.createdBy ?? null,
   } as never);
   if (error) console.error('No se pudo crear la alerta:', error.message);
@@ -1079,7 +1082,7 @@ export interface Notification {
   title: string;
   message: string;
   description: string | null;
-  notification_type: 'material_request' | 'vehicle_report' | 'loan' | null;
+  notification_type: 'material_request' | 'vehicle_report' | 'loan' | 'leave' | null;
   vehicle_id: string | null;
   material_request_id: string | null;
   created_by: string | null;
