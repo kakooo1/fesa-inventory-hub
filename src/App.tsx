@@ -83,7 +83,7 @@ function AppRoutes() {
           ) : user && userProfile?.role === 'technician' ? (
             <TechnicianDashboard />
           ) : (
-            <ProtectedRoute allowedRoles={['admin', 'bodeguero']}>
+            <ProtectedRoute allowedRoles={['admin', 'secretaria', 'bodeguero']}>
               <Dashboard />
             </ProtectedRoute>
           )
@@ -92,7 +92,7 @@ function AppRoutes() {
       <Route 
         path="/materials" 
         element={
-          <ProtectedRoute allowedRoles={['admin', 'bodeguero', 'supervisor']}>
+          <ProtectedRoute allowedRoles={['admin', 'secretaria', 'bodeguero', 'supervisor']}>
             <Materials />
           </ProtectedRoute>
         } 
@@ -100,7 +100,7 @@ function AppRoutes() {
       <Route 
         path="/clothing" 
         element={
-          <ProtectedRoute allowedRoles={['admin', 'bodeguero', 'supervisor']}>
+          <ProtectedRoute allowedRoles={['admin', 'secretaria', 'bodeguero', 'supervisor']}>
             <Clothing />
           </ProtectedRoute>
         } 
@@ -108,7 +108,7 @@ function AppRoutes() {
       <Route 
         path="/epp" 
         element={
-          <ProtectedRoute allowedRoles={['admin', 'bodeguero', 'supervisor']}>
+          <ProtectedRoute allowedRoles={['admin', 'secretaria', 'bodeguero', 'supervisor']}>
             <EPP />
           </ProtectedRoute>
         } 
@@ -116,7 +116,7 @@ function AppRoutes() {
       <Route 
         path="/tools" 
         element={
-          <ProtectedRoute allowedRoles={['admin', 'bodeguero', 'supervisor']}>
+          <ProtectedRoute allowedRoles={['admin', 'secretaria', 'bodeguero', 'supervisor']}>
             <Tools />
           </ProtectedRoute>
         } 
@@ -124,7 +124,7 @@ function AppRoutes() {
       <Route 
         path="/import-data" 
         element={
-          <ProtectedRoute allowedRoles={['admin', 'bodeguero']}>
+          <ProtectedRoute allowedRoles={['admin', 'secretaria', 'bodeguero']}>
             <ImportData />
           </ProtectedRoute>
         } 
@@ -132,7 +132,7 @@ function AppRoutes() {
       <Route 
         path="/loans" 
         element={
-          <ProtectedRoute allowedRoles={['admin', 'supervisor', 'bodeguero']}>
+          <ProtectedRoute allowedRoles={['admin', 'secretaria', 'supervisor', 'bodeguero']}>
             <Loans />
           </ProtectedRoute>
         } 
@@ -140,7 +140,7 @@ function AppRoutes() {
       <Route 
         path="/material-requests" 
         element={
-          <ProtectedRoute allowedRoles={['admin', 'supervisor', 'bodeguero', 'technician']}>
+          <ProtectedRoute allowedRoles={['admin', 'secretaria', 'supervisor', 'bodeguero', 'technician']}>
             <MaterialRequests />
           </ProtectedRoute>
         } 
@@ -148,7 +148,7 @@ function AppRoutes() {
       <Route 
         path="/vehicles" 
         element={
-          <ProtectedRoute allowedRoles={['admin', 'bodeguero', 'supervisor']}>
+          <ProtectedRoute allowedRoles={['admin', 'secretaria', 'bodeguero', 'supervisor']}>
             <Vehicles />
           </ProtectedRoute>
         } 
