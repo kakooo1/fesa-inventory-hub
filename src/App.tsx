@@ -14,7 +14,6 @@ import Materials from "./pages/Materials";
 import Clothing from "./pages/Clothing";
 import EPP from "./pages/EPP";
 import Tools from "./pages/Tools";
-import Equipments from "./pages/Equipments";
 import ImportData from "./pages/ImportData";
 import Loans from "./pages/Loans";
 import MaterialRequests from "./pages/MaterialRequests";
@@ -22,6 +21,7 @@ import Vehicles from "./pages/Vehicles";
 import Notifications from "./pages/Notifications";
 import HistoryPage from "./pages/History";
 import LeavePage from "./pages/Leave";
+import FuelPage from "./pages/Fuel";
 import UsersPage from "./pages/Users";
 import Login from "./pages/Login";
 import NotFound from "./pages/NotFound";
@@ -122,14 +122,6 @@ function AppRoutes() {
         } 
       />
       <Route 
-        path="/equipments" 
-        element={
-          <ProtectedRoute allowedRoles={['admin', 'bodeguero', 'supervisor']}>
-            <Equipments />
-          </ProtectedRoute>
-        } 
-      />
-      <Route 
         path="/import-data" 
         element={
           <ProtectedRoute allowedRoles={['admin', 'bodeguero']}>
@@ -160,6 +152,14 @@ function AppRoutes() {
             <Vehicles />
           </ProtectedRoute>
         } 
+      />
+      <Route
+        path="/fuel"
+        element={
+          <ProtectedRoute>
+            <FuelPage />
+          </ProtectedRoute>
+        }
       />
       <Route
         path="/leave"
