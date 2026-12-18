@@ -1,0 +1,261 @@
+import { useMemo, useRef, useState } from 'react';
+import { CheckCircle2, FileSpreadsheet, Loader2, RefreshCw, Upload, X } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { cn } from '@/lib/utils';
+import { supabase } from '@/integrations/supabase/client';
+
+type Target = 'material' | 'epp' | 'clothing';
+
+interface ParsedRow {
+  name: string;
+  quantity: number;
+  subcategory: string;
+}
+
+interface Group {
+  subcategory: string;
+  target: Target;
+  rows: ParsedRow[];
+  enabled: boolean;
+}
+
+interface Existing { name: string; category: string; available_quantity: number }
+
+const TARGET_LABEL: Record<Target, string> = { material: 'Materiales', epp: 'EPP', clothing: 'Ropa' };
+
+/** Categorías de Relbase que no son productos de bodega (personas, horas hombre, vehículos…). */
+const OFF_BY_DEFAULT = new Set(['PERSONAL FESA', 'VEHICULOS FESA', 'PROVEEDORES', 'COMBUSTIBLE']);
+
+const norm = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim().toUpperCase();
+const nameKey = (s: string) => s.replace(/\s+/g, ' ').trim().toLowerCase();
+
+function targetFor(sub: string): Target {
+  const s = norm(sub);
+  if (s === 'EPP') return 'epp';
+  if (s === 'VESTUARIO' || s === 'ROPA') return 'clothing';
+  return 'material';
+}
+
+function fmt(n: number) {
+  return n.toLocaleString('es-CL', { maximumFractionDigits: 3 });
+}
+
+/**
+ * Lee la planilla "Stock actual" que exporta Relbase.
+ * Solo usa las columnas Categoría, Producto y Stock disponible; el resto se ignora.
+ */
+async function parseRelbase(file: File): Promise<ParsedRow[]> {
+  const XLSX = await import('xlsx');
+  const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+  const sheetName = wb.SheetNames.find(n => norm(n) === 'STOCK ACTUAL') || wb.SheetNames[0];
+  const grid = XLSX.utils.sheet_to_json<unknown[]>(wb.Sheets[sheetName], { header: 1, defval: null, raw: true });
+
+  const headerIdx = grid.findIndex(r => Array.isArray(r) && r.some(c => typeof c === 'string' && norm(c) === 'PRODUCTO'));
+  if (headerIdx < 0) throw new Error('No encontré la columna "Producto". ¿Es la planilla "Stock actual" de Relbase?');
+  const header = (grid[headerIdx] as unknown[]).map(c => (typeof c === 'string' ? norm(c) : ''));
+  const col = (name: string) => header.indexOf(name);
+  const iProd = col('PRODUCTO');
+  const iCat = col('CATEGORIA');
+  let iQty = col('STOCK DISPONIBLE');
+  if (iQty < 0) iQty = header.findIndex(h => h.startsWith('STOCK') || h === 'CANTIDAD');
+  if (iQty < 0) throw new Error('No encontré la columna "Stock disponible".');
+
+  const out: ParsedRow[] = [];
+  for (const r of grid.slice(headerIdx + 1)) {
+    if (!Array.isArray(r)) continue;
+    const name = r[iProd] == null ? '' : String(r[iProd]).replace(/\s+/g, ' ').trim();
+    if (!name) continue;
+    const raw = r[iQty];
+    const q = typeof raw === 'number' ? raw : parseFloat(String(raw ?? '0').replace(/\./g, '').replace(',', '.'));
+    out.push({
+      name,
+      quantity: Math.max(0, Math.round((isNaN(q) ? 0 : q) * 1000) / 1000),
+      subcategory: iCat >= 0 && r[iCat] != null ? String(r[iCat]).trim() : '',
+    });
+  }
+  if (!out.length) throw new Error('La planilla no tiene productos.');
+  return out;
+}
+
+export function RelbaseImport() {
+  const qc = useQueryClient();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [fileName, setFileName] = useState('');
+  const [groups, setGroups] = useState<Group[] | null>(null);
+  const [existing, setExisting] = useState<Map<string, number>>(new Map());
+  const [reading, setReading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [done, setDone] = useState<{ created: number; updated: number; unchanged: number } | null>(null);
+
+  const reset = () => { setGroups(null); setFileName(''); setDone(null); if (inputRef.current) inputRef.current.value = ''; };
+
+  const onFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setReading(true);
+    setDone(null);
+    try {
+      const rows = await parseRelbase(file);
+      const bySub = new Map<string, ParsedRow[]>();
+      rows.forEach(r => {
+        const k = r.subcategory || 'SIN CATEGORÍA';
+        bySub.set(k, [...(bySub.get(k) || []), r]);
+      });
+      const gs: Group[] = [...bySub.entries()]
+        .map(([sub, rs]) => ({ subcategory: sub, target: targetFor(sub), rows: rs, enabled: !OFF_BY_DEFAULT.has(norm(sub)) }))
+        .sort((a, b) => b.rows.length - a.rows.length);
+
+      const { data, error } = await supabase
+        .from('inventory_items')
+        .select('name, category, available_quantity')
+        .in('category', [...new Set(gs.map(g => g.target))] as never);
+      if (error) throw error;
+      const m = new Map<string, number>();
+      (data as Existing[] | null || []).forEach(it => m.set(`${it.category}|${nameKey(it.name)}`, Number(it.available_quantity)));
+
+      setExisting(m);
+      setGroups(gs);
+      setFileName(file.name);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'No se pudo leer la planilla');
+      reset();
+    } finally {
+      setReading(false);
+    }
+  };
+
+  const summary = useMemo(() => {
+    const s = { nuevos: 0, cambian: 0, iguales: 0, total: 0 };
+    groups?.filter(g => g.enabled).forEach(g => g.rows.forEach(r => {
+      s.total++;
+      const prev = existing.get(`${g.target}|${nameKey(r.name)}`);
+      if (prev === undefined) s.nuevos++;
+      else if (prev !== r.quantity) s.cambian++;
+      else s.iguales++;
+    }));
+    return s;
+  }, [groups, existing]);
+
+  const apply = async () => {
+    if (!groups) return;
+    const rows = groups.filter(g => g.enabled).flatMap(g => g.rows.map(r => ({ ...r, category: g.target })));
+    if (!rows.length) return;
+    setSaving(true);
+    try {
+      const total = { created: 0, updated: 0, unchanged: 0 };
+      for (let i = 0; i < rows.length; i += 250) {
+        const { data, error } = await supabase.rpc('import_relbase_stock' as never, { p_rows: rows.slice(i, i + 250) } as never);
+        if (error) throw error;
+        const d = data as unknown as typeof total;
+        total.created += d.created; total.updated += d.updated; total.unchanged += d.unchanged;
+      }
+      setDone(total);
+      setGroups(null);
+      await qc.invalidateQueries({ queryKey: ['inventory-items'] });
+      await qc.invalidateQueries({ queryKey: ['stock-history'] });
+      toast.success('Stock actualizado desde Relbase');
+    } catch (err) {
+      toast.error('Error al cargar: ' + (err instanceof Error ? err.message : (err as { message?: string })?.message || ''));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Card className="border-2 border-primary/30 mb-6">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2"><FileSpreadsheet className="h-5 w-5 text-green-700" /> Cargar planilla de Relbase</CardTitle>
+        <CardDescription>
+          Sube el Excel <strong>“Stock actual”</strong> tal como lo descargas de Relbase (Bodega FESA o EPP y Vestuario).
+          Se toma solo <strong>Categoría, Producto y Stock disponible</strong>. Si el producto ya existe se actualiza su stock; si no, se crea.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <input ref={inputRef} type="file" accept=".xlsx,.xls" className="hidden" onChange={onFile} />
+
+        {!groups && (
+          <div className="flex flex-col sm:flex-row gap-3 sm:items-center">
+            <Button size="lg" className="h-12 gap-2" disabled={reading || saving} onClick={() => inputRef.current?.click()}>
+              {reading ? <Loader2 className="h-5 w-5 animate-spin" /> : <Upload className="h-5 w-5" />}
+              {reading ? 'Leyendo planilla…' : 'Subir planilla de Relbase'}
+            </Button>
+            {done && (
+              <p className="text-sm flex items-center gap-2 text-green-700">
+                <CheckCircle2 className="h-5 w-5" />
+                Listo: {done.created} nuevos, {done.updated} actualizados, {done.unchanged} sin cambios.
+              </p>
+            )}
+          </div>
+        )}
+
+        {groups && (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-sm"><strong>{fileName}</strong> — marca las categorías que quieres cargar:</p>
+              <Button variant="ghost" size="sm" onClick={reset} disabled={saving}><X className="h-4 w-4" /></Button>
+            </div>
+
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
+              {groups.map((g, i) => (
+                <label
+                  key={g.subcategory}
+                  className={cn('flex items-center gap-3 rounded-lg border p-3 cursor-pointer', g.enabled ? 'border-primary bg-primary/5' : 'opacity-60')}
+                >
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4"
+                    checked={g.enabled}
+                    onChange={() => setGroups(gs => gs!.map((x, j) => (j === i ? { ...x, enabled: !x.enabled } : x)))}
+                  />
+                  <div className="min-w-0">
+                    <p className="font-medium text-sm truncate">{g.subcategory}</p>
+                    <p className="text-xs text-muted-foreground">{g.rows.length} productos → {TARGET_LABEL[g.target]}</p>
+                  </div>
+                </label>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-3 gap-2 text-center">
+              <div className="rounded-lg bg-green-50 border border-green-200 p-3"><p className="text-2xl font-bold">{summary.nuevos}</p><p className="text-xs">nuevos</p></div>
+              <div className="rounded-lg bg-blue-50 border border-blue-200 p-3"><p className="text-2xl font-bold">{summary.cambian}</p><p className="text-xs">cambian de stock</p></div>
+              <div className="rounded-lg bg-muted p-3"><p className="text-2xl font-bold">{summary.iguales}</p><p className="text-xs">sin cambios</p></div>
+            </div>
+
+            <details className="text-sm">
+              <summary className="cursor-pointer text-muted-foreground">Ver productos</summary>
+              <div className="max-h-72 overflow-auto mt-2 border rounded-lg">
+                <table className="w-full text-xs">
+                  <thead className="bg-muted sticky top-0"><tr><th className="text-left p-2">Producto</th><th className="text-left p-2">Categoría</th><th className="text-right p-2">Antes</th><th className="text-right p-2">Ahora</th></tr></thead>
+                  <tbody>
+                    {groups.filter(g => g.enabled).flatMap(g => g.rows.map(r => {
+                      const prev = existing.get(`${g.target}|${nameKey(r.name)}`);
+                      return (
+                        <tr key={g.target + r.name} className="border-t">
+                          <td className="p-2">{r.name}</td>
+                          <td className="p-2 text-muted-foreground">{g.subcategory}</td>
+                          <td className="p-2 text-right">{prev === undefined ? <span className="text-green-700">nuevo</span> : fmt(prev)}</td>
+                          <td className={cn('p-2 text-right font-medium', prev !== undefined && prev !== r.quantity && 'text-blue-700')}>{fmt(r.quantity)}</td>
+                        </tr>
+                      );
+                    }))}
+                  </tbody>
+                </table>
+              </div>
+            </details>
+
+            <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+              <Button variant="outline" className="h-11" onClick={reset} disabled={saving}>Cancelar</Button>
+              <Button className="h-11 gap-2" onClick={apply} disabled={saving || summary.total === 0}>
+                {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
+                Cargar y actualizar {summary.total} productos
+              </Button>
+            </div>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}

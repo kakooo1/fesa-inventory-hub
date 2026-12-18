@@ -23,10 +23,10 @@ import { useCreateInventoryItem, useUpdateInventoryItem, InventoryItem } from '@
 
 const formSchema = z.object({
   name: z.string().min(1, 'El nombre es requerido').max(100),
-  quantity: z.coerce.number().min(1, 'La cantidad debe ser al menos 1'),
+  quantity: z.coerce.number().min(0, 'La cantidad no puede ser negativa'),
   unit: z.string().min(1, 'La unidad es requerida'),
   min_stock: z.coerce.number().min(0, 'El stock mínimo debe ser 0 o más'),
-  location: z.string().min(1, 'La ubicación es requerida'),
+  location: z.string().optional().default(''),
   description: z.string().max(500).optional(),
 });
 
@@ -92,7 +92,7 @@ export function ItemFormDialog({ open, onOpenChange, category, item }: ItemFormD
         available_quantity: data.quantity,
         unit: data.unit,
         min_stock: data.min_stock,
-        location: data.location,
+        location: data.location || '',
         description: data.description || null,
         category,
       });
@@ -144,7 +144,7 @@ export function ItemFormDialog({ open, onOpenChange, category, item }: ItemFormD
                   <FormItem>
                     <FormLabel>Cantidad</FormLabel>
                     <FormControl>
-                      <Input type="number" min="1" {...field} />
+                      <Input type="number" min="0" step="any" {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
