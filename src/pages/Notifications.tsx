@@ -52,6 +52,8 @@ export default function Notifications() {
       return '🔧';
     } else if (type === 'leave') {
       return '📅';
+    } else if (type === 'fuel') {
+      return '⛽';
     }
     return '📢';
   };
@@ -65,6 +67,8 @@ export default function Notifications() {
       return 'bg-red-50 border-red-200';
     } else if (type === 'leave') {
       return 'bg-violet-50 border-violet-200';
+    } else if (type === 'fuel') {
+      return 'bg-orange-50 border-orange-200';
     }
     return 'bg-gray-50 border-gray-200';
   };
