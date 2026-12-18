@@ -29,15 +29,19 @@ import { Switch } from '@/components/ui/switch';
 import { useUpdateProfile, useUpdateUserRole, useCreateUser, Profile } from '@/hooks/useDatabase';
 import { useToast } from '@/hooks/use-toast';
 
+const usernameSchema = z.string().trim().toLowerCase().regex(/^[a-z0-9._-]{3,30}$/, 'Entre 3 y 30 caracteres: letras, números, punto o guion, sin espacios');
+
 const editFormSchema = z.object({
   name: z.string().min(1, 'El nombre es requerido').max(100),
+  username: usernameSchema,
   role: z.enum(['admin', 'supervisor', 'technician', 'bodeguero']),
   active: z.boolean(),
 });
 
 const createFormSchema = z.object({
   name: z.string().min(1, 'El nombre es requerido').max(100),
-  email: z.string().email('Email inválido'),
+  username: usernameSchema,
+  email: z.union([z.literal(''), z.string().email('Correo inválido')]),
   password: z.string().min(6, 'La contraseña debe tener al menos 6 caracteres'),
   role: z.enum(['admin', 'supervisor', 'technician', 'bodeguero']),
 });
@@ -64,6 +68,7 @@ export function UserFormDialog({ open, onOpenChange, user }: UserFormDialogProps
     resolver: zodResolver(editFormSchema),
     defaultValues: {
       name: '',
+      username: '',
       role: 'technician',
       active: true,
     },
@@ -73,6 +78,7 @@ export function UserFormDialog({ open, onOpenChange, user }: UserFormDialogProps
     resolver: zodResolver(createFormSchema),
     defaultValues: {
       name: '',
+      username: '',
       email: '',
       password: '',
       role: 'technician',
@@ -83,12 +89,14 @@ export function UserFormDialog({ open, onOpenChange, user }: UserFormDialogProps
     if (user) {
       editForm.reset({
         name: user.name,
+        username: user.username || '',
         role: user.role,
         active: user.active,
       });
     } else {
       createForm.reset({
         name: '',
+        username: '',
         email: '',
         password: '',
         role: 'technician',
@@ -104,6 +112,7 @@ export function UserFormDialog({ open, onOpenChange, user }: UserFormDialogProps
       await updateProfile.mutateAsync({
         userId: user.user_id,
         name: data.name,
+        username: data.username,
         active: data.active,
       });
 
@@ -134,7 +143,8 @@ export function UserFormDialog({ open, onOpenChange, user }: UserFormDialogProps
   const onSubmitCreate = async (data: CreateFormData) => {
     try {
       await createUserMutation.mutateAsync({
-        email: data.email,
+        username: data.username,
+        email: data.email || undefined,
         password: data.password,
         name: data.name,
         role: data.role,
@@ -182,10 +192,24 @@ export function UserFormDialog({ open, onOpenChange, user }: UserFormDialogProps
                 )}
               />
 
+              <FormField
+                control={editForm.control}
+                name="username"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Usuario para ingresar</FormLabel>
+                    <FormControl>
+                      <Input placeholder="jperez" autoCapitalize="none" autoCorrect="off" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
               <div className="space-y-2">
-                <FormLabel>Email</FormLabel>
-                <Input value={user.email} disabled className="bg-muted" />
-                <p className="text-xs text-muted-foreground">El email no puede ser modificado</p>
+                <FormLabel>Correo</FormLabel>
+                <Input value={user.email?.endsWith('@usuarios.fesa-gestion.cl') ? 'Sin correo' : user.email} disabled className="bg-muted" />
+                <p className="text-xs text-muted-foreground">El correo no se puede modificar</p>
               </div>
 
               <FormField
@@ -273,12 +297,27 @@ export function UserFormDialog({ open, onOpenChange, user }: UserFormDialogProps
 
             <FormField
               control={createForm.control}
+              name="username"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Usuario para ingresar</FormLabel>
+                  <FormControl>
+                    <Input placeholder="jperez" autoCapitalize="none" autoCorrect="off" {...field} />
+                  </FormControl>
+                  <p className="text-xs text-muted-foreground">Con esto y la contraseña entrará al sistema. Sin espacios ni tildes.</p>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={createForm.control}
               name="email"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Email</FormLabel>
+                  <FormLabel>Correo (opcional)</FormLabel>
                   <FormControl>
-                    <Input type="email" placeholder="usuario@example.com" {...field} />
+                    <Input type="email" placeholder="usuario@fesa.cl" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
