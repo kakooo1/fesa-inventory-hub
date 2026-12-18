@@ -3,13 +3,14 @@ import { Link } from 'react-router-dom';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import {
-  Plus, Clock, PackageCheck, CheckCircle2, XCircle, AlertTriangle, Undo2, ArrowRight, ClipboardList,
+  Plus, Clock, PackageCheck, CalendarDays, CheckCircle2, XCircle, AlertTriangle, Undo2, ArrowRight, ClipboardList,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLoans, useMaterialRequests, type MaterialRequestWithItems } from '@/hooks/useDatabase';
 import { MaterialRequestForm } from './MaterialRequestForm';
+import { useLeaveRequests } from '@/hooks/useLeave';
 
 type Tone = 'wait' | 'progress' | 'ready' | 'out' | 'late' | 'rejected';
 
@@ -186,6 +187,8 @@ export function StaffRequestsPanel() {
   const { data: requests = [] } = useMaterialRequests();
   const { data: loans = [] } = useLoans();
   const role = userProfile?.role;
+  const { data: leaves = [] } = useLeaveRequests();
+  const pendingLeaves = leaves.filter(l => l.status === 'pending');
 
   const pending = requests.filter(r => r.status === 'pending');
   const preparing = requests.filter(r => r.status === 'approved' && !r.ready_for_pickup);
@@ -196,12 +199,13 @@ export function StaffRequestsPanel() {
   );
 
   const tiles = [
-    role === 'admin' && { n: pending.length, label: 'Por aprobar', hint: 'Esperan tu aprobación', tone: 'wait' as Tone, Icon: Clock },
+    role === 'admin' && { n: pending.length, label: 'Por aprobar', hint: 'Solicitudes de materiales', tone: 'wait' as Tone, Icon: Clock },
+    role === 'admin' && { n: pendingLeaves.length, label: 'Permisos por aprobar', hint: 'Permisos y vacaciones', tone: 'wait' as Tone, Icon: CalendarDays, href: '/leave' },
     { n: preparing.length, label: 'En preparación', hint: role === 'bodeguero' ? 'Debes prepararlas' : 'Bodega las está preparando', tone: 'progress' as Tone, Icon: PackageCheck },
     { n: ready.length, label: 'Listas para entregar', hint: 'Esperan que las retiren', tone: 'ready' as Tone, Icon: CheckCircle2 },
     { n: lateLoans.length, label: 'Devoluciones atrasadas', hint: 'Herramientas fuera de plazo', tone: 'late' as Tone, Icon: AlertTriangle },
     role !== 'bodeguero' && { n: rejectedMonth.length, label: 'Rechazadas (30 días)', hint: 'No fueron aprobadas', tone: 'rejected' as Tone, Icon: XCircle },
-  ].filter(Boolean) as { n: number; label: string; hint: string; tone: Tone; Icon: typeof Clock }[];
+  ].filter(Boolean) as { n: number; label: string; hint: string; tone: Tone; Icon: typeof Clock; href?: string }[];
 
   return (
     <section className="mb-8">
@@ -211,14 +215,14 @@ export function StaffRequestsPanel() {
           Ir a solicitudes <ArrowRight className="h-4 w-4" />
         </Link>
       </div>
-      <div className="grid grid-cols-2 lg:grid-cols-4 xl:grid-cols-5 gap-3">
+      <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3">
         {tiles.map(t => {
           const tone = TONES[t.tone];
           const active = t.n > 0;
           return (
             <Link
               key={t.label}
-              to="/material-requests"
+              to={t.href || '/material-requests'}
               className={cn(
                 'rounded-xl border-2 p-4 transition-shadow hover:shadow-md',
                 active ? tone.box : 'border-slate-200 bg-white opacity-70'
