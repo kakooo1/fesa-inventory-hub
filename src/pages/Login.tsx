@@ -23,9 +23,7 @@ export default function Login() {
     const { error } = await signIn(loginEmail, loginPassword);
     
     if (error) {
-      toast.error(error.message === 'Invalid login credentials' 
-        ? 'Credenciales inválidas' 
-        : error.message);
+      toast.error(error.message);
     } else {
       toast.success('Bienvenido');
       navigate('/');
@@ -53,11 +51,15 @@ export default function Login() {
           {/* Formulario Único (Sin Tabs) */}
           <form onSubmit={handleLogin} className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="login-email">Correo electrónico</Label>
+              <Label htmlFor="login-email">Usuario</Label>
               <Input
                 id="login-email"
-                type="email"
-                placeholder="usuario@fesa.cl"
+                type="text"
+                autoComplete="username"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                placeholder="Tu usuario (ej: jperez)"
                 value={loginEmail}
                 onChange={(e) => setLoginEmail(e.target.value)}
                 required
@@ -69,6 +71,7 @@ export default function Login() {
               <Input
                 id="login-password"
                 type="password"
+                autoComplete="current-password"
                 placeholder="••••••••"
                 value={loginPassword}
                 onChange={(e) => setLoginPassword(e.target.value)}

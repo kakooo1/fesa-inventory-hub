@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Plus, Search, Edit2, Trash2, Users, Shield, UserCog } from 'lucide-react';
+import { Plus, Search, Edit2, Trash2, Users, Shield, UserCog, KeyRound } from 'lucide-react';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { PageHeader } from '@/components/ui/page-header';
 import { DataTable, Column } from '@/components/ui/data-table';
@@ -7,6 +7,7 @@ import { StatusBadge } from '@/components/ui/status-badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
+import { AdminSetPasswordDialog } from '@/components/users/PasswordDialogs';
 import { useProfiles, useUpdateProfile, useUpdateUserRole, useDeleteUser, Profile } from '@/hooks/useDatabase';
 import { useAuth } from '@/contexts/AuthContext';
 import { UserFormDialog } from '@/components/users/UserFormDialog';
@@ -50,6 +51,7 @@ export default function UsersPage() {
   const [editUser, setEditUser] = useState<ProfileWithRole | null>(null);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [userToDelete, setUserToDelete] = useState<ProfileWithRole | null>(null);
+  const [passwordUser, setPasswordUser] = useState<ProfileWithRole | null>(null);
 
   // Only admins can access this page
   if (!userProfile || userProfile.role !== 'admin') {
@@ -58,7 +60,8 @@ export default function UsersPage() {
 
   const filteredUsers = (profiles as ProfileWithRole[]).filter(u => 
     u?.name?.toLowerCase().includes(search.toLowerCase()) ||
-    u?.email?.toLowerCase().includes(search.toLowerCase())
+    u?.email?.toLowerCase().includes(search.toLowerCase()) ||
+    u?.username?.toLowerCase().includes(search.toLowerCase())
   );
 
   const handleEdit = (profile: ProfileWithRole) => {
@@ -96,7 +99,11 @@ export default function UsersPage() {
             </div>
             <div>
               <p className="font-medium">{profile.name || 'Sin nombre'}</p>
-              <p className="text-sm text-muted-foreground">{profile.email || ''}</p>
+              <p className="text-sm text-muted-foreground">
+                {profile.username ? <span className="font-medium text-foreground/80">{profile.username}</span> : null}
+                {profile.username && profile.email && !profile.email.endsWith('@usuarios.fesa-gestion.cl') ? ' · ' : ''}
+                {profile.email && !profile.email.endsWith('@usuarios.fesa-gestion.cl') ? profile.email : ''}
+              </p>
             </div>
           </div>
         );
@@ -149,9 +156,19 @@ export default function UsersPage() {
         if (!profile) return null;
         return (
           <div className="flex justify-end gap-2">
+            <Button
+              variant="ghost"
+              size="sm"
+              title="Asignar clave nueva"
+              aria-label="Asignar clave nueva"
+              onClick={(e) => { e.stopPropagation(); setPasswordUser(profile); }}
+            >
+              <KeyRound className="h-4 w-4" />
+            </Button>
             <Button 
               variant="ghost" 
               size="sm"
+              title="Editar"
               onClick={(e) => { e.stopPropagation(); handleEdit(profile); }}
             >
               <Edit2 className="h-4 w-4" />
@@ -240,7 +257,7 @@ export default function UsersPage() {
         <div className="relative max-w-md">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
-            placeholder="Buscar por nombre o email..."
+            placeholder="Buscar por nombre, usuario o correo..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="pl-10"
@@ -280,6 +297,11 @@ export default function UsersPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      <AdminSetPasswordDialog
+        target={passwordUser}
+        open={!!passwordUser}
+        onOpenChange={(o) => !o && setPasswordUser(null)}
+      />
     </MainLayout>
   );
 }
