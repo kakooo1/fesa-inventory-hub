@@ -12,6 +12,7 @@ export interface InventoryItem {
   min_stock: number;
   location: string;
   description: string | null;
+  subcategory?: string | null;
   created_at: string;
   updated_at: string;
 }
