@@ -16,7 +16,8 @@ import {
   Shirt,
   Shield,
   Menu,
-  KeyRound
+  KeyRound,
+  History
 } from 'lucide-react';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { useState } from 'react';
@@ -37,6 +38,7 @@ const navigation = [
   { name: 'Solicitudes', href: '/material-requests', icon: FileText, rolesAllowed: ['admin', 'supervisor', 'bodeguero', 'technician'] },
   { name: 'Vehículos', href: '/vehicles', icon: Truck, rolesAllowed: ['admin', 'bodeguero', 'supervisor'] },
   { name: 'Importar Datos', href: '/import-data', icon: Download, rolesAllowed: ['admin', 'bodeguero'] },
+  { name: 'Historial', href: '/history', icon: History, rolesAllowed: ['admin', 'supervisor', 'technician', 'bodeguero'] },
   { name: 'Notificaciones', href: '/notifications', icon: Bell, rolesAllowed: ['admin', 'supervisor', 'technician', 'bodeguero'] },
   { name: 'Usuarios', href: '/users', icon: Users, adminOnly: true },
 ];
