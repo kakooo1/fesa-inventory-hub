@@ -16,6 +16,7 @@ export interface ReceiptData {
   delivererName: string;
   neededBy?: string | null; // YYYY-MM-DD
   notes?: string | null;
+  taskNumber?: string | null;
   lines: ReceiptLine[];
   receiverSignature?: string | null; // data URL PNG
   delivererSignature?: string | null; // data URL PNG
@@ -142,6 +143,7 @@ export async function downloadDeliveryReceipt(d: ReceiptData) {
     );
   }
   terms.push('Quien firma como receptor declara haber recibido conforme lo detallado en este comprobante.');
+  if (d.taskNumber) terms.push(`N° de tarea 2Workers: ${d.taskNumber}.`);
   if (d.neededBy) terms.push(`Fecha solicitada de uso: ${fmtDay(d.neededBy)}.`);
   if (d.notes) terms.push(`Notas: ${d.notes}`);
   const termLines = doc.splitTextToSize(terms.join(' '), W - 2 * M) as string[];

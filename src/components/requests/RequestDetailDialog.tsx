@@ -107,11 +107,15 @@ export const RequestDetailDialog: React.FC<RequestDetailDialogProps> = ({
               </p>
             </div>
             <div>
+              <p className="text-xs text-muted-foreground mb-1">N° tarea 2Workers</p>
+              <p className="text-sm font-semibold">{request.task_number || '-'}</p>
+            </div>
+            <div>
               <p className="text-xs text-muted-foreground mb-1">Lo necesita para</p>
               <p className="text-sm">{fmtDay(request.needed_by)}</p>
             </div>
             <div>
-              <p className="text-xs text-muted-foreground mb-1">Devolución de herramientas</p>
+              <p className="text-xs text-muted-foreground mb-1">Fecha de devolución</p>
               <p className="text-sm">{fmtDay(request.expected_return)}</p>
             </div>
             {request.approved_date && (

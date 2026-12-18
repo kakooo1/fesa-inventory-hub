@@ -23,7 +23,7 @@ export async function downloadReceiptForRequest(request: MaterialRequestWithItem
       name: it.inventory_items?.name || 'Desconocido',
       quantity: it.quantity_approved ?? it.quantity_requested,
       unit: it.inventory_items?.unit || '',
-      isTool: it.inventory_items?.category === 'tool',
+      isTool: it.inventory_items?.category === 'tool' || !!it.inventory_items?.returnable,
       returnBy: dueByItem.get(it.material_id) ?? null,
     }))
     .filter(l => l.quantity > 0);
@@ -37,6 +37,7 @@ export async function downloadReceiptForRequest(request: MaterialRequestWithItem
     delivererName,
     neededBy: request.needed_by,
     notes: request.notes,
+    taskNumber: request.task_number,
     lines,
     receiverSignature: request.receiver_signature,
     delivererSignature: request.deliverer_signature,

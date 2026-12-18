@@ -121,6 +121,7 @@ export const MaterialRequestList: React.FC<MaterialRequestListProps> = ({
       render: (request) => (
         <div>
           <p className="font-medium">{(request as any).profiles?.name || 'Desconocido'}</p>
+          {request.task_number && <p className="text-xs text-muted-foreground">Tarea 2W: {request.task_number}</p>}
         </div>
       ),
     },

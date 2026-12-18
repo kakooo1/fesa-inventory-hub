@@ -49,7 +49,7 @@ export function DeliveryDialog({ request, open, onOpenChange }: DeliveryDialogPr
   const items = (request.material_request_items || []).filter(
     it => (it.quantity_approved ?? it.quantity_requested) > 0
   );
-  const hasTools = items.some(it => it.inventory_items?.category === 'tool');
+  const hasTools = items.some(it => (it.inventory_items?.category === 'tool' || !!it.inventory_items?.returnable));
   const returnDay = request.expected_return
     ? format(new Date(`${request.expected_return}T12:00:00`), "EEEE d 'de' MMMM", { locale: es })
     : null;
@@ -125,7 +125,7 @@ export function DeliveryDialog({ request, open, onOpenChange }: DeliveryDialogPr
                       {it.quantity_approved ?? it.quantity_requested} {it.inventory_items?.unit}
                     </td>
                     <td className="px-3 py-2">
-                      {it.inventory_items?.category === 'tool' ? (
+                      {(it.inventory_items?.category === 'tool' || !!it.inventory_items?.returnable) ? (
                         <Badge className="bg-amber-100 text-amber-800">Préstamo</Badge>
                       ) : (
                         <Badge variant="outline">Consumo</Badge>

@@ -29,6 +29,7 @@ export const MaterialRequestForm: React.FC<MaterialRequestFormProps> = ({
   const emptyRow = (): RequestItem => ({ material_id: '', quantity_requested: 1 });
   const [items, setItems] = useState<RequestItem[]>([emptyRow()]);
   const [notes, setNotes] = useState('');
+  const [taskNumber, setTaskNumber] = useState('');
   const todayStr = () => new Date().toLocaleDateString('en-CA');
   const plusDaysStr = (d: number) => new Date(Date.now() + d * 86400000).toLocaleDateString('en-CA');
   const [neededBy, setNeededBy] = useState(todayStr());
@@ -79,11 +80,13 @@ export const MaterialRequestForm: React.FC<MaterialRequestFormProps> = ({
         notes: notes.trim() || undefined,
         needed_by: neededBy || null,
         expected_return: expectedReturn || null,
+        task_number: taskNumber.trim() || null,
       });
       
       // Reset form
       setItems([emptyRow()]);
       setNotes('');
+      setTaskNumber('');
       setNeededBy(todayStr());
       setExpectedReturn(plusDaysStr(7));
       onOpenChange(false);
@@ -162,6 +165,20 @@ export const MaterialRequestForm: React.FC<MaterialRequestFormProps> = ({
             )}
           </div>
 
+          {/* Tarea 2Workers */}
+          <div>
+            <label className="block text-sm font-medium mb-2" htmlFor="task-2w">N° de tarea 2Workers</label>
+            <Input
+              id="task-2w"
+              inputMode="numeric"
+              placeholder="Ej: 15432"
+              value={taskNumber}
+              onChange={(e) => setTaskNumber(e.target.value)}
+              className="h-11 max-w-[260px]"
+            />
+            <p className="text-xs text-muted-foreground mt-1">El número de la tarea en 2Workers para la que pides el material.</p>
+          </div>
+
           {/* Fechas */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
@@ -181,7 +198,7 @@ export const MaterialRequestForm: React.FC<MaterialRequestFormProps> = ({
                 min={neededBy || todayStr()}
                 onChange={(e) => setExpectedReturn(e.target.value)}
               />
-              <p className="text-xs text-muted-foreground mt-1">Solo aplica a herramientas (se prestan y se devuelven).</p>
+              <p className="text-xs text-muted-foreground mt-1">Solo aplica a herramientas y materiales que se devuelven.</p>
             </div>
           </div>
 
