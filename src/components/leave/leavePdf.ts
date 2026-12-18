@@ -1,3 +1,4 @@
+import { savePdf } from '@/lib/savePdf';
 import fesaLogo from '@/assets/fesa-logo.png';
 import { DISCOUNT_LABELS, folioText, ymdToDate, type LeaveRequest, type LeaveDiscount } from './leaveUtils';
 
@@ -211,5 +212,5 @@ export async function downloadLeavePdf(r: LeaveRequest) {
     : 'Pendiente de aprobación';
   doc.text(estado + (r.admin_comment ? ` - Comentario: ${r.admin_comment}` : ''), M, y, { maxWidth: W - 2 * M });
 
-  doc.save(`Permiso-${folioText(r.folio)}.pdf`);
+  savePdf(doc, `Permiso-${folioText(r.folio)}.pdf`);
 }

@@ -10,6 +10,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useCancelLeave, useDecideLeave } from '@/hooks/useLeave';
 import { SignaturePad } from '@/components/requests/SignaturePad';
 import { downloadLeavePdf } from './leavePdf';
+import { toast } from 'sonner';
 import {
   computeBalance, describeLeave, DISCOUNT_LABELS, fmtDays, folioText, seniorityText, STATUS_INFO,
   type LeaveRequest, type WorkerData,
@@ -145,7 +146,7 @@ export function LeaveReviewDialog({ request, open, onOpenChange, worker, allRequ
               variant="outline"
               className="h-11 gap-2 mr-auto"
               disabled={downloading}
-              onClick={async () => { setDownloading(true); try { await downloadLeavePdf(request); } finally { setDownloading(false); } }}
+              onClick={async () => { setDownloading(true); try { await downloadLeavePdf(request); toast.success('PDF descargado. Revisa tu carpeta de Descargas.'); } catch (e) { toast.error('No se pudo generar el PDF: ' + (e instanceof Error ? e.message : String(e))); } finally { setDownloading(false); } }}
             >
               {downloading ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />}
               Descargar PDF
