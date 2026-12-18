@@ -27,7 +27,7 @@ const STATUS_OPTIONS: { value: StatusKey; label: string }[] = [
 ];
 
 const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-const fmt = (d?: string | null) => (d ? format(new Date(d.length === 10 ? `${d}T12:00:00` : d), 'dd/MM/yyyy', { locale: es }) : '-');
+const fmt = (d?: string | null) => (d ? format(new Date(d.length === 10 ? `${d}T12:00:00` : d), d.length === 10 ? 'dd/MM/yyyy' : 'dd/MM/yyyy HH:mm', { locale: es }) : '-');
 
 /** Historial de solicitudes: cada uno ve las suyas; admin y bodeguero ven todas. */
 export default function HistoryPage() {

@@ -66,7 +66,12 @@ export default function Materials() {
       header: 'Nombre',
       render: (item) => (
         <div>
-          <p className="font-medium">{item.name}</p>
+          <p className="font-medium flex flex-wrap items-center gap-2">
+            {item.name}
+            {item.returnable && (
+              <span className="rounded-full bg-blue-100 text-blue-800 text-[11px] font-medium px-2 py-0.5">Se devuelve</span>
+            )}
+          </p>
           {item.description && (
             <p className="text-sm text-muted-foreground">{item.description}</p>
           )}

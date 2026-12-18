@@ -8,7 +8,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useLoans, useReturnLoan, Loan, InventoryItem } from '@/hooks/useDatabase';
+import { useLoans, Loan, InventoryItem } from '@/hooks/useDatabase';
+import { ReturnLoanDialog, fmtQty } from '@/components/requests/ReturnLoanDialog';
 import { useAuth } from '@/contexts/AuthContext';
 import { LoanFormDialog } from '@/components/loans/LoanFormDialog';
 import { format } from 'date-fns';
@@ -17,7 +18,7 @@ import { es } from 'date-fns/locale';
 export default function Loans() {
   const { userProfile } = useAuth();
   const { data: loans = [], isLoading } = useLoans();
-  const returnLoan = useReturnLoan();
+  const [returning, setReturning] = useState<(Loan & { item: InventoryItem }) | null>(null);
   
   const [search, setSearch] = useState('');
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -39,7 +40,7 @@ export default function Loans() {
   });
 
   const handleReturn = (loan: Loan & { item: InventoryItem }) => {
-    returnLoan.mutate({ id: loan.id, item_id: loan.item_id, quantity: loan.quantity });
+    setReturning(loan);
   };
 
   const columns: Column<Loan & { item: InventoryItem }>[] = [
@@ -49,7 +50,7 @@ export default function Loans() {
       render: (loan) => (
         <div>
           <p className="font-medium">{loan.item?.name || 'N/A'}</p>
-          <p className="text-sm text-muted-foreground">Cantidad: {loan.quantity}</p>
+          <p className="text-sm text-muted-foreground">Cantidad: {fmtQty(loan.quantity)} {loan.item?.unit || ''}</p>
         </div>
       )
     },
@@ -57,7 +58,7 @@ export default function Loans() {
     { 
       key: 'borrowedAt', 
       header: 'Fecha préstamo',
-      render: (loan) => format(new Date(loan.borrowed_at), 'dd MMM yyyy', { locale: es })
+      render: (loan) => format(new Date(loan.borrowed_at), 'dd MMM yyyy HH:mm', { locale: es })
     },
     { 
       key: 'expectedReturn', 
@@ -69,7 +70,16 @@ export default function Loans() {
       header: 'Estado',
       render: (loan) => {
         if (loan.returned_at) {
-          return <StatusBadge status="success">Devuelto</StatusBadge>;
+          const partial = loan.returned_quantity != null && Number(loan.returned_quantity) < Number(loan.quantity);
+          return (
+            <div>
+              <StatusBadge status="success">{partial ? `Devolvió ${fmtQty(loan.returned_quantity)}` : 'Devuelto'}</StatusBadge>
+              <p className="text-xs text-muted-foreground mt-1">
+                {format(new Date(loan.returned_at), 'dd MMM HH:mm', { locale: es })}
+                {partial ? ` · ${fmtQty(Number(loan.quantity) - Number(loan.returned_quantity))} usado` : ''}
+              </p>
+            </div>
+          );
         }
         const isOverdue = new Date(loan.expected_return) < new Date();
         return (
@@ -89,7 +99,6 @@ export default function Loans() {
           size="sm"
           onClick={(e) => { e.stopPropagation(); handleReturn(loan); }}
           className="gap-2"
-          disabled={returnLoan.isPending}
         >
           <RotateCcw className="h-4 w-4" />
           Devolver
@@ -189,6 +198,7 @@ export default function Loans() {
         open={dialogOpen}
         onOpenChange={setDialogOpen}
       />
+      <ReturnLoanDialog loan={returning} open={!!returning} onOpenChange={(o) => !o && setReturning(null)} />
     </MainLayout>
   );
 }
