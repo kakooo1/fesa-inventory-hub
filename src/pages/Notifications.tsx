@@ -50,6 +50,8 @@ export default function Notifications() {
       return '📦';
     } else if (type === 'loan') {
       return '🔧';
+    } else if (type === 'leave') {
+      return '📅';
     }
     return '📢';
   };
@@ -61,6 +63,8 @@ export default function Notifications() {
       return 'bg-amber-50 border-amber-200';
     } else if (type === 'loan') {
       return 'bg-red-50 border-red-200';
+    } else if (type === 'leave') {
+      return 'bg-violet-50 border-violet-200';
     }
     return 'bg-gray-50 border-gray-200';
   };
