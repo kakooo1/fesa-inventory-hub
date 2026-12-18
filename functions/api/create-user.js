@@ -31,10 +31,20 @@ export async function onRequestPost(context) {
 
     // Get request body
     const body = await request.json();
-    const { email, password, name, role } = body;
+    const { password, name, role } = body;
+    const username = String(body.username || '').trim().toLowerCase();
+    // El correo es opcional: si no hay, se usa uno interno que nunca recibe mensajes
+    const email = String(body.email || '').trim() || `${username}@usuarios.fesa-gestion.cl`;
+
+    if (!/^[a-z0-9._-]{3,30}$/.test(username)) {
+      return new Response(
+        JSON.stringify({ error: 'El usuario debe tener entre 3 y 30 caracteres: letras, números, punto o guion, sin espacios' }),
+        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
 
     // Validate input
-    if (!email || !password || !name || !role) {
+    if (!password || !name || !role) {
       return new Response(
         JSON.stringify({ error: 'Faltan campos requeridos' }),
         {
@@ -101,6 +111,24 @@ export async function onRequestPost(context) {
       );
     }
 
+    // ¿El usuario ya existe?
+    const taken = await fetch(`${SUPABASE_URL}/rest/v1/rpc/login_lookup`, {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${SUPABASE_SERVICE_ROLE_KEY}`,
+        'apikey': SUPABASE_SERVICE_ROLE_KEY,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ p_username: username }),
+    });
+    const takenRows = await taken.json().catch(() => []);
+    if (Array.isArray(takenRows) && takenRows.length > 0) {
+      return new Response(
+        JSON.stringify({ error: `El usuario "${username}" ya existe. Elige otro.` }),
+        { status: 409, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
+    }
+
     // Create user using admin API
     const createUserResponse = await fetch(`${SUPABASE_URL}/auth/v1/admin/users`, {
       method: 'POST',
@@ -145,6 +173,7 @@ export async function onRequestPost(context) {
       },
       body: JSON.stringify({
         name,
+        username,
         active: true,
       }),
     });
@@ -193,6 +222,7 @@ export async function onRequestPost(context) {
         user: {
           id: userId,
           email: authData.email,
+          username,
           name,
           role,
         },
