@@ -18,7 +18,7 @@ export default function ImportData() {
   const queryClient = useQueryClient();
   const [uploading, setUploading] = useState(false);
   const [results, setResults] = useState<any>(null);
-  const [importType, setImportType] = useState('equipment');
+  const [importType, setImportType] = useState('material');
   const [resultsByType, setResultsByType] = useState<Record<string, any>>({});
 
   const isAdmin = userProfile?.role === 'admin' || userProfile?.role === 'bodeguero';
@@ -387,64 +387,14 @@ export default function ImportData() {
 
       <RelbaseImport />
 
-      <Tabs defaultValue="equipment" className="space-y-4" onValueChange={handleTabChange} value={importType}>
+      <Tabs defaultValue="material" className="space-y-4" onValueChange={handleTabChange} value={importType}>
         <TabsList>
-          <TabsTrigger value="equipment">Equipos</TabsTrigger>
           <TabsTrigger value="tool">Herramientas</TabsTrigger>
           <TabsTrigger value="material">Materiales</TabsTrigger>
           <TabsTrigger value="clothing">Ropa</TabsTrigger>
           <TabsTrigger value="epp">EPP</TabsTrigger>
           <TabsTrigger value="vehicle">Vehículos</TabsTrigger>
         </TabsList>
-
-        {/* Equipment/Material Import */}
-        <TabsContent value="equipment" className="space-y-4">
-          <Card>
-            <CardHeader>
-              <CardTitle>Importar Equipos</CardTitle>
-              <CardDescription>
-                Descarga la plantilla, complétala con tus datos y cárgala aquí
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-6">
-              <div className="border-2 border-dashed rounded-lg p-8 text-center space-y-4">
-                <Upload className="h-12 w-12 mx-auto text-muted-foreground" />
-                <div>
-                  <p className="text-lg font-semibold mb-2">Selecciona un archivo Excel</p>
-                  <p className="text-sm text-muted-foreground mb-4">
-                    Los archivos deben estar en formato .xlsx o .xls
-                  </p>
-                  <input
-                    type="file"
-                    accept=".xlsx,.xls"
-                    onChange={handleFileUpload}
-                    disabled={uploading}
-                    className="hidden"
-                    id="file-input-equipment"
-                  />
-                  <Button
-                    onClick={() => document.getElementById('file-input-equipment')?.click()}
-                    disabled={uploading}
-                  >
-                    <Upload className="h-4 w-4 mr-2" />
-                    {uploading ? 'Cargando...' : 'Seleccionar Archivo'}
-                  </Button>
-                </div>
-              </div>
-
-              <ImportResults results={results} onClear={clearProgress} />
-
-              <Button
-                variant="outline"
-                onClick={() => downloadTemplate('equipment')}
-                className="w-full"
-              >
-                <Download className="h-4 w-4 mr-2" />
-                Descargar Plantilla de Equipos
-              </Button>
-            </CardContent>
-          </Card>
-        </TabsContent>
 
         {/* Tools Import */}
         <TabsContent value="tool" className="space-y-4">

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { requestNo } from '@/lib/requestNo';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { History as HistoryIcon, Search, Eye } from 'lucide-react';
@@ -83,7 +84,7 @@ export default function HistoryPage() {
         if (q) {
           const text = plain([
             nameOf(r),
-            r.id.slice(0, 8),
+            requestNo(r),
             r.notes || '',
             r.task_number || '',
             ...(r.material_request_items || []).map(i => i.inventory_items?.name || ''),
@@ -173,7 +174,7 @@ export default function HistoryPage() {
                 return (
                   <tr key={r.id} className="border-b last:border-0 hover:bg-muted/30 align-top">
                     <td className="px-3 py-2.5 whitespace-nowrap">{fmt(r.request_date || r.created_at)}</td>
-                    <td className="px-3 py-2.5 font-mono text-xs text-muted-foreground">{r.id.slice(0, 8).toUpperCase()}</td>
+                    <td className="px-3 py-2.5 font-semibold">{requestNo(r)}</td>
                     <td className="px-3 py-2.5 whitespace-nowrap">{r.task_number || '-'}</td>
                     {seesAll && <td className="px-3 py-2.5 whitespace-nowrap font-medium">{nameOf(r)}</td>}
                     <td className="px-3 py-2.5 min-w-[220px]">
