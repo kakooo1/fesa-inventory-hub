@@ -13,6 +13,7 @@ export interface InventoryItem {
   location: string;
   description: string | null;
   subcategory?: string | null;
+  returnable?: boolean;
   created_at: string;
   updated_at: string;
 }
@@ -26,6 +27,7 @@ export interface Loan {
   borrowed_at: string;
   expected_return: string;
   returned_at: string | null;
+  returned_quantity?: number | null;
   notes: string | null;
   created_by: string | null;
   item?: InventoryItem;
@@ -312,7 +314,8 @@ export function useCreateLoan() {
 export function useReturnLoan() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ id, item_id, quantity }: { id: string; item_id: string; quantity: number }) => {
+    mutationFn: async ({ id, item_id, quantity, returned }: { id: string; item_id: string; quantity: number; returned?: number }) => {
+      const back = Math.max(0, Math.min(Number(quantity), returned ?? Number(quantity)));
       // Get the loan to capture who returned it
       const { data: loan } = await supabase
         .from('loans')
@@ -323,7 +326,7 @@ export function useReturnLoan() {
       // Update the loan
       const { error } = await supabase
         .from('loans')
-        .update({ returned_at: new Date().toISOString() })
+        .update({ returned_at: new Date().toISOString(), returned_quantity: back } as never)
         .eq('id', id);
       if (error) throw error;
 
@@ -336,39 +339,46 @@ export function useReturnLoan() {
       
       if (itemError) throw itemError;
 
-      const newAvailableQty = item.available_quantity + quantity;
+      const newAvailableQty = Number(item.available_quantity) + back;
 
       // Restore available quantity
-      await supabase
-        .from('inventory_items')
-        .update({ available_quantity: newAvailableQty })
-        .eq('id', item_id);
+      if (back > 0) {
+        await supabase
+          .from('inventory_items')
+          .update({ available_quantity: newAvailableQty })
+          .eq('id', item_id);
+      }
 
       // Create stock history entry for the return
-      if (loan) {
+      if (loan && back > 0) {
         await supabase
           .from('stock_history')
           .insert({
             material_id: item_id,
-            quantity_change: quantity,
+            quantity_change: back,
             previous_quantity: item.available_quantity,
             new_quantity: newAvailableQty,
             change_type: 'return',
             changed_by: (await supabase.auth.getUser()).data.user?.id ?? null,
             notes: `Devolución de préstamo #${id.slice(0, 8)}`,
           } as never);
+      }
+      if (loan) {
 
         const who = (loan as { borrower_name?: string | null }).borrower_name || loan.borrowed_by;
-        const msg = `${who} devolvió ${quantity} x "${item.name}"`;
-        await notifyRole('bodeguero', { title: 'Herramienta devuelta', description: msg, type: 'loan' });
-        await notifyRole('admin', { title: 'Herramienta devuelta', description: msg, type: 'loan' });
+        const q = (n: number) => n.toLocaleString('es-CL', { maximumFractionDigits: 3 });
+        const msg = back >= Number(quantity)
+          ? `${who} devolvió ${q(back)} x "${item.name}"`
+          : `${who} devolvió ${q(back)} de ${q(Number(quantity))} x "${item.name}" (${q(Number(quantity) - back)} usado)`;
+        await notifyRole('bodeguero', { title: 'Devolución registrada', description: msg, type: 'loan' });
+        await notifyRole('admin', { title: 'Devolución registrada', description: msg, type: 'loan' });
       }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['loans'] });
       queryClient.invalidateQueries({ queryKey: ['inventory-items'] });
       queryClient.invalidateQueries({ queryKey: ['stock-history'] });
-      toast.success('Artículo devuelto');
+      toast.success('Devolución registrada');
     },
     onError: (error) => {
       toast.error('Error: ' + error.message);
