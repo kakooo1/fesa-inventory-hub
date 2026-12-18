@@ -4,7 +4,8 @@ import { supabase } from '@/integrations/supabase/client';
 
 export interface FuelMovement {
   id: string;
-  kind: 'ingreso' | 'carga';
+  kind: 'ingreso' | 'carga' | 'ajuste';
+  direction?: number | null;
   liters: number;
   vehicle_id: string | null;
   vehicle_label: string | null;
@@ -18,6 +19,31 @@ export interface FuelMovement {
 
 /** Capacidad de referencia del estanque (se cargan 1000 litros). */
 export const TANK_CAPACITY = 1000;
+
+/** Litros que suma (+) o resta (−) un movimiento al estanque. */
+export const fuelDelta = (m: Pick<FuelMovement, 'kind' | 'liters' | 'direction'>) =>
+  m.kind === 'ingreso' ? m.liters : m.kind === 'carga' ? -m.liters : (m.direction ?? 1) * m.liters;
+
+export const tankLevel = (moves: FuelMovement[]) => moves.reduce((s, m) => s + fuelDelta(m), 0);
+
+export function useSetTankLevel() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (p: { level: number; movedAt?: string; note?: string }) => {
+      const { error } = await supabase.rpc('set_tank_level' as never, {
+        p_level: p.level,
+        p_moved_at: p.movedAt ?? new Date().toISOString(),
+        p_note: p.note ?? null,
+      } as never);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['fuel-movements'] });
+      toast.success('Nivel del estanque actualizado');
+    },
+    onError: (e: unknown) => toast.error('No se pudo guardar: ' + ((e as { message?: string })?.message || '')),
+  });
+}
 
 export function useFuelMovements() {
   return useQuery({
