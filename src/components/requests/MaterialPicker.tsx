@@ -87,6 +87,9 @@ export function MaterialPicker({ items, value, onChange, takenIds = [] }: Materi
                     >
                       <Check className={cn('mr-2 h-4 w-4 shrink-0', value === item.id ? 'opacity-100' : 'opacity-0')} />
                       <span className="flex-1 truncate">{item.name}</span>
+                      {(item.returnable || item.category === 'tool') && (
+                        <span className="ml-2 shrink-0 rounded-full bg-blue-100 text-blue-800 text-[10px] px-1.5 py-0.5">se devuelve</span>
+                      )}
                       <span className={cn('ml-2 shrink-0 text-xs', noStock ? 'text-red-600' : 'text-muted-foreground')}>
                         {taken ? 'ya agregado' : noStock ? 'sin stock' : `${item.available_quantity} ${item.unit}`}
                       </span>

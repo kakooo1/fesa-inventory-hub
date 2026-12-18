@@ -146,7 +146,7 @@ export function MyRequestsPanel() {
                       <span className="font-medium text-foreground">Pediste:</span> {itemsSummary(r)}
                     </p>
                     <p className="text-sm text-muted-foreground">
-                      Enviada el {format(new Date(r.request_date || r.created_at), "d 'de' MMMM", { locale: es })}
+                      Enviada el {format(new Date(r.request_date || r.created_at), "d 'de' MMMM 'a las' HH:mm", { locale: es })}
                       {r.needed_by ? ` · La necesitas para el ${format(new Date(`${r.needed_by}T12:00:00`), "d 'de' MMMM", { locale: es })}` : ''}
                     </p>
                   </div>

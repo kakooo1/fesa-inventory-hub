@@ -11,7 +11,8 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Check, X, RotateCcw, FileDown, Loader2 } from 'lucide-react';
 import { useState } from 'react';
-import { MaterialRequestWithItems, useRequestLoans, useReturnLoan } from '@/hooks/useDatabase';
+import { MaterialRequestWithItems, useRequestLoans } from '@/hooks/useDatabase';
+import { ReturnLoanDialog, fmtQty } from './ReturnLoanDialog';
 import { useAuth } from '@/contexts/AuthContext';
 import { getReturnState } from './requestReturnState';
 import { downloadReceiptForRequest } from './receiptFromRequest';
@@ -41,7 +42,7 @@ export const RequestDetailDialog: React.FC<RequestDetailDialogProps> = ({
 }) => {
   const { userProfile } = useAuth();
   const { data: loans = [] } = useRequestLoans(request?.id);
-  const returnLoan = useReturnLoan();
+  const [returning, setReturning] = useState<(typeof loans)[number] | null>(null);
   const canMarkReturned = userProfile?.role === 'admin' || userProfile?.role === 'bodeguero';
   const [downloading, setDownloading] = useState(false);
 
@@ -50,11 +51,7 @@ export const RequestDetailDialog: React.FC<RequestDetailDialogProps> = ({
   const fmtDay = (d?: string | null) =>
     d ? format(new Date(`${d}T12:00:00`), 'dd/MM/yyyy', { locale: es }) : 'Sin fecha';
 
-  const handleMarkReturned = async (loan: (typeof loans)[number]) => {
-    const name = loan.item?.name || 'la herramienta';
-    if (!confirm(`¿Confirmas que se devolvió ${loan.quantity} x "${name}"?`)) return;
-    await returnLoan.mutateAsync({ id: loan.id, item_id: loan.item_id, quantity: loan.quantity });
-  };
+  const handleMarkReturned = (loan: (typeof loans)[number]) => setReturning(loan);
 
   const getStatusBadge = (status: string) => {
     const variants: Record<string, 'default' | 'secondary' | 'destructive' | 'outline'> = {
@@ -161,12 +158,12 @@ export const RequestDetailDialog: React.FC<RequestDetailDialogProps> = ({
           {/* Herramientas prestadas */}
           {loans.length > 0 && (
             <div>
-              <h3 className="font-semibold mb-3">Herramientas prestadas</h3>
+              <h3 className="font-semibold mb-3">Para devolver</h3>
               <div className="border rounded-lg overflow-hidden">
                 <table className="w-full text-sm">
                   <thead className="bg-muted/50 border-b">
                     <tr>
-                      <th className="px-3 py-2 text-left font-medium">Herramienta</th>
+                      <th className="px-3 py-2 text-left font-medium">Artículo</th>
                       <th className="px-3 py-2 text-center font-medium">Cant.</th>
                       <th className="px-3 py-2 text-left font-medium">Devolver antes de</th>
                       <th className="px-3 py-2 text-left font-medium">Estado</th>
@@ -179,14 +176,17 @@ export const RequestDetailDialog: React.FC<RequestDetailDialogProps> = ({
                       return (
                         <tr key={loan.id} className="border-b last:border-0">
                           <td className="px-3 py-2">{loan.item?.name || 'Desconocida'}</td>
-                          <td className="px-3 py-2 text-center">{loan.quantity}</td>
+                          <td className="px-3 py-2 text-center">{fmtQty(loan.quantity)}</td>
                           <td className="px-3 py-2">
                             {format(new Date(loan.expected_return), 'dd/MM/yyyy', { locale: es })}
                           </td>
                           <td className="px-3 py-2">
                             {loan.returned_at ? (
                               <Badge className="bg-green-100 text-green-800">
-                                Devuelta {format(new Date(loan.returned_at), 'dd/MM', { locale: es })}
+                                {loan.returned_quantity != null && Number(loan.returned_quantity) < Number(loan.quantity)
+                                  ? `Devolvió ${fmtQty(loan.returned_quantity)} · ${fmtQty(Number(loan.quantity) - Number(loan.returned_quantity))} usado`
+                                  : 'Devuelto'}{' '}
+                                {format(new Date(loan.returned_at), 'dd/MM HH:mm', { locale: es })}
                               </Badge>
                             ) : overdue ? (
                               <Badge className="bg-red-100 text-red-800">Vencida</Badge>
@@ -201,7 +201,6 @@ export const RequestDetailDialog: React.FC<RequestDetailDialogProps> = ({
                                   size="sm"
                                   variant="outline"
                                   className="gap-1"
-                                  disabled={returnLoan.isPending}
                                   onClick={() => handleMarkReturned(loan)}
                                 >
                                   <RotateCcw className="h-3.5 w-3.5" />
@@ -294,6 +293,7 @@ export const RequestDetailDialog: React.FC<RequestDetailDialogProps> = ({
           </div>
         </div>
       </DialogContent>
+      <ReturnLoanDialog loan={returning} open={!!returning} onOpenChange={(o) => !o && setReturning(null)} />
     </Dialog>
   );
 };
