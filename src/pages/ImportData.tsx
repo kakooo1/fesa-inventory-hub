@@ -21,7 +21,7 @@ export default function ImportData() {
   const [importType, setImportType] = useState('material');
   const [resultsByType, setResultsByType] = useState<Record<string, any>>({});
 
-  const isAdmin = userProfile?.role === 'admin' || userProfile?.role === 'bodeguero';
+  const isAdmin = (userProfile?.role === 'admin' || userProfile?.role === 'secretaria') || userProfile?.role === 'bodeguero';
 
   if (!isAdmin) {
     return (

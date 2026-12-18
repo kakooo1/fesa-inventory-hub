@@ -27,6 +27,7 @@ import { Navigate } from 'react-router-dom';
 
 const roleLabels = {
   admin: 'Administrador',
+  secretaria: 'Secretaria',
   supervisor: 'Supervisor',
   technician: 'Técnico',
   bodeguero: 'Bodeguero',
@@ -34,12 +35,13 @@ const roleLabels = {
 
 const roleIcons = {
   admin: Shield,
+  secretaria: UserCog,
   supervisor: UserCog,
   technician: Users,
   bodeguero: Users,
 };
 
-type ProfileWithRole = Profile & { role: 'admin' | 'supervisor' | 'technician' | 'bodeguero' };
+type ProfileWithRole = Profile & { role: 'admin' | 'supervisor' | 'technician' | 'bodeguero' | 'secretaria' };
 
 export default function UsersPage() {
   const { userProfile, user } = useAuth();

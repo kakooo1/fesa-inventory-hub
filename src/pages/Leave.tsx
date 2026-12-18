@@ -64,7 +64,7 @@ function LeaveTable({ rows, showName, onOpen }: { rows: LeaveRequest[]; showName
 
 export default function LeavePage() {
   const { userProfile } = useAuth();
-  const isAdmin = userProfile?.role === 'admin';
+  const isAdmin = (userProfile?.role === 'admin' || userProfile?.role === 'secretaria');
   const { data: requests = [], isLoading } = useLeaveRequests();
   const { data: workers = [] } = useWorkers();
 

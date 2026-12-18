@@ -44,7 +44,7 @@ export default function MaterialRequests() {
     );
   }
 
-  const isAdmin = userProfile.role === 'admin';
+  const isAdmin = (userProfile.role === 'admin' || userProfile.role === 'secretaria');
   const isSupervisor = userProfile.role === 'supervisor';
   const isBodeguero = userProfile.role === 'bodeguero';
   const isTechnician = userProfile.role === 'technician';

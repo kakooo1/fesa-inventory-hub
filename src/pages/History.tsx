@@ -33,7 +33,7 @@ const fmt = (d?: string | null) => (d ? format(new Date(d.length === 10 ? `${d}T
 /** Historial de solicitudes: cada uno ve las suyas; admin y bodeguero ven todas. */
 export default function HistoryPage() {
   const { userProfile } = useAuth();
-  const seesAll = userProfile?.role === 'admin' || userProfile?.role === 'bodeguero';
+  const seesAll = (userProfile?.role === 'admin' || userProfile?.role === 'secretaria') || userProfile?.role === 'bodeguero';
   const { data: requests = [], isLoading } = useMaterialRequests(undefined, seesAll ? undefined : userProfile?.user_id);
   const { data: loans = [] } = useLoans();
 

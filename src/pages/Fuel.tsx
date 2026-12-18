@@ -165,8 +165,8 @@ function CargaDialog({
 export default function FuelPage() {
   const { userProfile } = useAuth();
   const role = userProfile?.role;
-  const canIngreso = role === 'admin' || role === 'bodeguero';
-  const isAdmin = role === 'admin';
+  const canIngreso = (role === 'admin' || role === 'secretaria') || role === 'bodeguero';
+  const isAdmin = (role === 'admin' || role === 'secretaria');
 
   const { data: moves = [], isLoading } = useFuelMovements();
   const { data: vehicles = [] } = useVehicles();
