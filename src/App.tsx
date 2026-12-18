@@ -21,6 +21,7 @@ import MaterialRequests from "./pages/MaterialRequests";
 import Vehicles from "./pages/Vehicles";
 import Notifications from "./pages/Notifications";
 import HistoryPage from "./pages/History";
+import LeavePage from "./pages/Leave";
 import UsersPage from "./pages/Users";
 import Login from "./pages/Login";
 import NotFound from "./pages/NotFound";
@@ -159,6 +160,14 @@ function AppRoutes() {
             <Vehicles />
           </ProtectedRoute>
         } 
+      />
+      <Route
+        path="/leave"
+        element={
+          <ProtectedRoute>
+            <LeavePage />
+          </ProtectedRoute>
+        }
       />
       <Route
         path="/history"
