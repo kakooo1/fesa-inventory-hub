@@ -129,3 +129,112 @@ export function loadEfficiency(m: FuelMovement, moves: FuelMovement[]): number |
 }
 
 export const fmtL = (n: number) => n.toLocaleString('es-CL', { maximumFractionDigits: 1 });
+
+/* ---------------- Pedidos de petróleo ---------------- */
+
+export interface FuelRequest {
+  id: string;
+  folio: number;
+  requester_id: string;
+  requester_name: string;
+  vehicle_id: string | null;
+  vehicle_label: string;
+  odometer_km: number;
+  liters_requested: number | null;
+  note: string | null;
+  status: 'pending' | 'delivered' | 'rejected' | 'cancelled';
+  delivered_liters: number | null;
+  handled_by_name: string | null;
+  handled_at: string | null;
+  reject_reason: string | null;
+  created_at: string;
+}
+
+export const FUEL_REQUEST_STATUS: Record<FuelRequest['status'], { label: string; cls: string }> = {
+  pending: { label: 'Esperando a bodega', cls: 'bg-amber-100 text-amber-900' },
+  delivered: { label: 'Cargado', cls: 'bg-green-100 text-green-800' },
+  rejected: { label: 'Rechazado', cls: 'bg-red-100 text-red-800' },
+  cancelled: { label: 'Anulado', cls: 'bg-slate-100 text-slate-700' },
+};
+
+/** Pedidos: cada uno ve los suyos; bodega y administración ven todos (lo filtra la base). */
+export function useFuelRequests() {
+  return useQuery({
+    queryKey: ['fuel-requests'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('fuel_requests' as never)
+        .select('*')
+        .order('created_at', { ascending: false });
+      if (error) throw error;
+      return ((data || []) as unknown as FuelRequest[]).map(r => ({
+        ...r,
+        odometer_km: Number(r.odometer_km),
+        liters_requested: r.liters_requested == null ? null : Number(r.liters_requested),
+        delivered_liters: r.delivered_liters == null ? null : Number(r.delivered_liters),
+      }));
+    },
+    refetchInterval: 60_000,
+  });
+}
+
+const errMsg = (e: unknown) => (e as { message?: string })?.message || '';
+
+export function useRequestFuel() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (p: { vehicleId: string; odometer: number; liters?: number | null; note?: string }) => {
+      const { error } = await supabase.rpc('request_fuel' as never, {
+        p_vehicle_id: p.vehicleId,
+        p_odometer: p.odometer,
+        p_liters: p.liters ?? null,
+        p_note: p.note ?? null,
+      } as never);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['fuel-requests'] });
+      toast.success('Pedido enviado. Bodega te avisará cuando esté cargado.');
+    },
+    onError: (e: unknown) => toast.error('No se pudo enviar: ' + errMsg(e)),
+  });
+}
+
+export function useDeliverFuelRequest() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (p: { id: string; liters: number; odometer?: number | null }) => {
+      const { error } = await supabase.rpc('deliver_fuel_request' as never, {
+        p_request_id: p.id,
+        p_liters: p.liters,
+        p_odometer: p.odometer ?? null,
+      } as never);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['fuel-requests'] });
+      qc.invalidateQueries({ queryKey: ['fuel-movements'] });
+      qc.invalidateQueries({ queryKey: ['vehicles'] });
+      toast.success('Carga registrada');
+    },
+    onError: (e: unknown) => toast.error('No se pudo registrar: ' + errMsg(e)),
+  });
+}
+
+export function useRejectFuelRequest() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (p: { id: string; reason?: string }) => {
+      const { error } = await supabase.rpc('reject_fuel_request' as never, {
+        p_request_id: p.id,
+        p_reason: p.reason ?? null,
+      } as never);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['fuel-requests'] });
+      toast.success('Pedido actualizado');
+    },
+    onError: (e: unknown) => toast.error('Error: ' + errMsg(e)),
+  });
+}

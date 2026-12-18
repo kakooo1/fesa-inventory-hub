@@ -92,7 +92,7 @@ type AppRole = 'admin' | 'supervisor' | 'technician' | 'bodeguero' | 'secretaria
 interface AlertInput {
   title: string;
   description: string;
-  type?: 'material_request' | 'vehicle_report' | 'loan' | 'leave';
+  type?: 'material_request' | 'vehicle_report' | 'loan' | 'leave' | 'fuel';
   requestId?: string | null;
   leaveRequestId?: string | null;
   createdBy?: string | null;
