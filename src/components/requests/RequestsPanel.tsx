@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import {
-  Plus, Clock, PackageCheck, CalendarDays, CheckCircle2, XCircle, AlertTriangle, Undo2, ArrowRight, ClipboardList,
+  Plus, Clock, PackageCheck, CalendarDays, CheckCircle2, XCircle, AlertTriangle, Undo2, ArrowRight, ClipboardList, CalendarCheck, ThumbsUp,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -11,6 +11,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useLoans, useMaterialRequests, type MaterialRequestWithItems } from '@/hooks/useDatabase';
 import { MaterialRequestForm } from './MaterialRequestForm';
 import { useLeaveRequests } from '@/hooks/useLeave';
+import { describeLeave } from '@/components/leave/leaveUtils';
 
 type Tone = 'wait' | 'progress' | 'ready' | 'out' | 'late' | 'rejected';
 
@@ -189,21 +190,37 @@ export function StaffRequestsPanel() {
   const role = userProfile?.role;
   const { data: leaves = [] } = useLeaveRequests();
   const pendingLeaves = leaves.filter(l => l.status === 'pending');
+  const adminLike = role === 'admin' || role === 'secretaria';
+  const monthAgo = Date.now() - 30 * 86400000;
+  const approvedLeavesMonth = leaves.filter(l => l.status === 'approved' && l.decided_at && new Date(l.decided_at).getTime() > monthAgo);
+  const todayYmd = new Date().toLocaleDateString('en-CA');
+  // Permisos y vacaciones aprobados que están en curso o vienen
+  const upcomingLeaves = leaves
+    .filter(l => l.status === 'approved')
+    .map(l => ({ l, start: (l.kind === 'vacaciones' ? l.vacation_from : l.permit_date) || '', end: (l.kind === 'vacaciones' ? l.vacation_to : l.permit_date) || '' }))
+    .filter(x => x.end >= todayYmd)
+    .sort((a, b) => a.start.localeCompare(b.start))
+    .slice(0, 8);
 
   const pending = requests.filter(r => r.status === 'pending');
   const preparing = requests.filter(r => r.status === 'approved' && !r.ready_for_pickup);
   const ready = requests.filter(r => r.status === 'approved' && r.ready_for_pickup);
   const lateLoans = loans.filter(l => !l.returned_at && new Date(l.expected_return) < new Date());
+  const approvedMonth = requests.filter(
+    r => (r.status === 'approved' || r.status === 'returned') && r.approved_date && new Date(r.approved_date).getTime() > monthAgo
+  );
   const rejectedMonth = requests.filter(
     r => r.status === 'rejected' && new Date(r.rejected_date || r.updated_at).getTime() > Date.now() - 30 * 86400000
   );
 
   const tiles = [
-    role === 'admin' && { n: pending.length, label: 'Por aprobar', hint: 'Solicitudes de materiales', tone: 'wait' as Tone, Icon: Clock },
-    role === 'admin' && { n: pendingLeaves.length, label: 'Permisos por aprobar', hint: 'Permisos y vacaciones', tone: 'wait' as Tone, Icon: CalendarDays, href: '/leave' },
+    (role === 'admin' || role === 'secretaria') && { n: pending.length, label: 'Por aprobar', hint: 'Solicitudes de materiales', tone: 'wait' as Tone, Icon: Clock },
+    (role === 'admin' || role === 'secretaria') && { n: pendingLeaves.length, label: 'Permisos por aprobar', hint: 'Permisos y vacaciones', tone: 'wait' as Tone, Icon: CalendarDays, href: '/leave' },
     { n: preparing.length, label: 'En preparación', hint: role === 'bodeguero' ? 'Debes prepararlas' : 'Bodega las está preparando', tone: 'progress' as Tone, Icon: PackageCheck },
     { n: ready.length, label: 'Listas para entregar', hint: 'Esperan que las retiren', tone: 'ready' as Tone, Icon: CheckCircle2 },
     { n: lateLoans.length, label: 'Devoluciones atrasadas', hint: 'Herramientas fuera de plazo', tone: 'late' as Tone, Icon: AlertTriangle },
+    adminLike && { n: approvedMonth.length, label: 'Aprobadas (30 días)', hint: 'Solicitudes de materiales', tone: 'ready' as Tone, Icon: ThumbsUp, href: '/history' },
+    adminLike && { n: approvedLeavesMonth.length, label: 'Permisos aprobados', hint: 'Últimos 30 días', tone: 'ready' as Tone, Icon: CalendarCheck, href: '/leave' },
     role !== 'bodeguero' && { n: rejectedMonth.length, label: 'Rechazadas (30 días)', hint: 'No fueron aprobadas', tone: 'rejected' as Tone, Icon: XCircle },
   ].filter(Boolean) as { n: number; label: string; hint: string; tone: Tone; Icon: typeof Clock; href?: string }[];
 
@@ -215,7 +232,7 @@ export function StaffRequestsPanel() {
           Ir a solicitudes <ArrowRight className="h-4 w-4" />
         </Link>
       </div>
-      <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3">
+      <div className={cn('grid grid-cols-2 lg:grid-cols-3 gap-3', adminLike ? 'xl:grid-cols-4' : 'xl:grid-cols-6')}>
         {tiles.map(t => {
           const tone = TONES[t.tone];
           const active = t.n > 0;
@@ -238,6 +255,35 @@ export function StaffRequestsPanel() {
           );
         })}
       </div>
+
+      {adminLike && (
+        <div className="mt-6 rounded-xl border bg-card p-4">
+          <div className="flex items-center justify-between mb-3">
+            <h3 className="text-lg font-bold flex items-center gap-2"><CalendarCheck className="h-5 w-5 text-green-700" /> Permisos y vacaciones aprobados</h3>
+            <Link to="/leave" className="text-sm font-medium text-primary hover:underline">Ver todos</Link>
+          </div>
+          {upcomingLeaves.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No hay permisos aprobados para hoy ni para los próximos días.</p>
+          ) : (
+            <ul className="divide-y">
+              {upcomingLeaves.map(({ l, start, end }) => {
+                const now = start <= todayYmd && end >= todayYmd;
+                return (
+                  <li key={l.id} className="py-2 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="font-semibold">{l.requester_name}</p>
+                      <p className="text-sm text-muted-foreground">{describeLeave(l)}</p>
+                    </div>
+                    <span className={cn('rounded-full px-2.5 py-1 text-xs font-medium', now ? 'bg-green-600 text-white' : 'bg-green-100 text-green-800')}>
+                      {now ? 'Hoy' : 'Aprobado'}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      )}
     </section>
   );
 }

@@ -45,7 +45,7 @@ export const RequestDetailDialog: React.FC<RequestDetailDialogProps> = ({
   const { userProfile } = useAuth();
   const { data: loans = [] } = useRequestLoans(request?.id);
   const [returning, setReturning] = useState<(typeof loans)[number] | null>(null);
-  const canMarkReturned = userProfile?.role === 'admin' || userProfile?.role === 'bodeguero';
+  const canMarkReturned = (userProfile?.role === 'admin' || userProfile?.role === 'secretaria') || userProfile?.role === 'bodeguero';
   const [downloading, setDownloading] = useState(false);
 
   if (!request) return null;
