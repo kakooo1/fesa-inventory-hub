@@ -10,7 +10,6 @@ import {
   ChevronRight,
   LogOut,
   FileText,
-  Monitor,
   Bell,
   Download,
   Shirt,
@@ -18,7 +17,8 @@ import {
   Menu,
   KeyRound,
   History,
-  CalendarDays
+  CalendarDays,
+  Fuel
 } from 'lucide-react';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { useState } from 'react';
@@ -32,12 +32,12 @@ const navigation = [
   { name: 'Dashboard', href: '/', icon: LayoutDashboard, rolesAllowed: ['admin', 'technician', 'bodeguero', 'supervisor'] },
   { name: 'Materiales', href: '/materials', icon: Package, rolesAllowed: ['admin', 'bodeguero', 'supervisor'] },
   { name: 'Herramientas', href: '/tools', icon: Wrench, rolesAllowed: ['admin', 'bodeguero', 'supervisor'] },
-  { name: 'Equipos', href: '/equipments', icon: Monitor, rolesAllowed: ['admin', 'bodeguero', 'supervisor'] },
   { name: 'Ropa', href: '/clothing', icon: Shirt, rolesAllowed: ['admin', 'bodeguero', 'supervisor'] },
   { name: 'EPP', href: '/epp', icon: Shield, rolesAllowed: ['admin', 'bodeguero', 'supervisor'] },
   { name: 'Préstamo de Herramientas', href: '/loans', icon: HandCoins, rolesAllowed: ['admin', 'supervisor', 'bodeguero'] },
   { name: 'Solicitudes', href: '/material-requests', icon: FileText, rolesAllowed: ['admin', 'supervisor', 'bodeguero', 'technician'] },
   { name: 'Vehículos', href: '/vehicles', icon: Truck, rolesAllowed: ['admin', 'bodeguero', 'supervisor'] },
+  { name: 'Petróleo', href: '/fuel', icon: Fuel, rolesAllowed: ['admin', 'bodeguero', 'supervisor', 'technician'] },
   { name: 'Importar Datos', href: '/import-data', icon: Download, rolesAllowed: ['admin', 'bodeguero'] },
   { name: 'Permisos', href: '/leave', icon: CalendarDays, rolesAllowed: ['admin', 'supervisor', 'technician', 'bodeguero'] },
   { name: 'Historial', href: '/history', icon: History, rolesAllowed: ['admin', 'supervisor', 'technician', 'bodeguero'] },
