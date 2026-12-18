@@ -105,7 +105,7 @@ export default function Dashboard() {
         <StatCard
           title="Materiales"
           value={materials.length}
-          subtitle={`${materials.reduce((acc, m) => acc + m.available_quantity, 0)} unidades disponibles`}
+          subtitle={`${materials.filter(m => Number(m.available_quantity) > 0).length} con stock disponible`}
           icon={<Package className="h-6 w-6" />}
           variant="primary"
         />
