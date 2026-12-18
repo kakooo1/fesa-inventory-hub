@@ -27,6 +27,11 @@ export default function SupervisorDashboard() {
   const activeLoans = mySupervisorLoans.filter(l => !l.returned_at);
   const returnedLoans = mySupervisorLoans.filter(l => l.returned_at);
   const overdueLoans = activeLoans.filter(l => new Date(l.expected_return) < new Date());
+  // Vencen en los próximos 3 días (aún no vencidos)
+  const dueSoonLoans = activeLoans.filter(l => {
+    const t = new Date(l.expected_return).getTime();
+    return t >= Date.now() && t <= Date.now() + 3 * 86400000;
+  });
   const activeVehicles = mySupervisorVehicles.filter(v => v.status === 'ok');
 
   const isLoading = loansLoading || vehiclesLoading;
@@ -130,11 +135,11 @@ export default function SupervisorDashboard() {
           variant={activeLoans.length > 5 ? 'warning' : 'success'}
         />
         <StatCard
-          title="Devueltos"
-          value={returnedLoans.length}
-          subtitle="completados"
+          title="Por vencer"
+          value={dueSoonLoans.length}
+          subtitle={dueSoonLoans.length ? 'devolver en los próximos 3 días' : `${returnedLoans.length} devueltos en total`}
           icon={<CheckCircle className="h-6 w-6" />}
-          variant="success"
+          variant={dueSoonLoans.length > 0 ? 'warning' : 'success'}
         />
         <StatCard
           title="Préstamos Vencidos"
