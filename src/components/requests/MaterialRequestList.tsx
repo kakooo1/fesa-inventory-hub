@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { requestNo } from '@/lib/requestNo';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { Check, X, Clock, CheckCircle, Eye, Package, Download, FileCheck2 } from 'lucide-react';
@@ -106,6 +107,11 @@ export const MaterialRequestList: React.FC<MaterialRequestListProps> = ({
     d ? format(new Date(`${d}T12:00:00`), 'dd/MM/yyyy', { locale: es }) : '-';
 
   const columns: Column<MaterialRequestWithItems>[] = [
+    {
+      key: 'folio',
+      header: 'N°',
+      render: (request) => <span className="font-semibold">{requestNo(request)}</span>,
+    },
     {
       key: 'request_date',
       header: 'Fecha de Solicitud',

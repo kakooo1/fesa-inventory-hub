@@ -32,6 +32,7 @@ export async function downloadReceiptForRequest(request: MaterialRequestWithItem
 
   await downloadDeliveryReceipt({
     requestId: request.id,
+    folio: request.folio,
     deliveredAt: request.picked_up_at || request.updated_at,
     receiverName: request.receiver_name || requesterName,
     delivererName,

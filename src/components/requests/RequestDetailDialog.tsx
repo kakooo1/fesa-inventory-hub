@@ -16,6 +16,8 @@ import { ReturnLoanDialog, fmtQty } from './ReturnLoanDialog';
 import { useAuth } from '@/contexts/AuthContext';
 import { getReturnState } from './requestReturnState';
 import { downloadReceiptForRequest } from './receiptFromRequest';
+import { requestNo } from '@/lib/requestNo';
+import { toast } from 'sonner';
 
 interface RequestDetailDialogProps {
   request: MaterialRequestWithItems | null;
@@ -86,7 +88,7 @@ export const RequestDetailDialog: React.FC<RequestDetailDialogProps> = ({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Detalle de Solicitud</DialogTitle>
+          <DialogTitle>Solicitud N° {requestNo(request)}</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-6">
@@ -243,6 +245,9 @@ export const RequestDetailDialog: React.FC<RequestDetailDialogProps> = ({
                   setDownloading(true);
                   try {
                     await downloadReceiptForRequest(request);
+                    toast.success('Comprobante descargado. Revisa tu carpeta de Descargas.');
+                  } catch (e) {
+                    toast.error('No se pudo generar el comprobante: ' + (e instanceof Error ? e.message : String(e)));
                   } finally {
                     setDownloading(false);
                   }

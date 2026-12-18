@@ -1,3 +1,4 @@
+import { savePdf } from '@/lib/savePdf';
 import fesaLogo from '@/assets/fesa-logo.png';
 
 export interface ReceiptLine {
@@ -11,6 +12,7 @@ export interface ReceiptLine {
 
 export interface ReceiptData {
   requestId: string;
+  folio?: number | null;
   deliveredAt: string; // ISO
   receiverName: string;
   delivererName: string;
@@ -52,7 +54,7 @@ export async function downloadDeliveryReceipt(d: ReceiptData) {
   const W = doc.internal.pageSize.getWidth();
   const H = doc.internal.pageSize.getHeight();
   const M = 18;
-  const tag = d.requestId.slice(0, 8).toUpperCase();
+  const tag = d.folio != null ? String(d.folio) : d.requestId.slice(0, 8).toUpperCase();
   let y = M;
 
   // Encabezado
@@ -190,5 +192,5 @@ export async function downloadDeliveryReceipt(d: ReceiptData) {
     { align: 'center' }
   );
 
-  doc.save(`Comprobante-entrega-${tag}.pdf`);
+  savePdf(doc, `Comprobante-entrega-${tag}.pdf`);
 }
