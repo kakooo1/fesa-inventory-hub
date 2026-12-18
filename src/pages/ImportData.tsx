@@ -10,6 +10,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
 import { ImportResults } from '@/components/inventory/ImportResults';
+import { RelbaseImport } from '@/components/inventory/RelbaseImport';
 import { toast } from 'sonner';
 
 export default function ImportData() {
@@ -20,7 +21,7 @@ export default function ImportData() {
   const [importType, setImportType] = useState('equipment');
   const [resultsByType, setResultsByType] = useState<Record<string, any>>({});
 
-  const isAdmin = userProfile?.role === 'admin';
+  const isAdmin = userProfile?.role === 'admin' || userProfile?.role === 'bodeguero';
 
   if (!isAdmin) {
     return (
@@ -29,7 +30,7 @@ export default function ImportData() {
         <Alert variant="destructive">
           <AlertCircle className="h-4 w-4" />
           <AlertDescription>
-            Solo los administradores pueden importar datos.
+            Solo el administrador o el bodeguero pueden importar datos.
           </AlertDescription>
         </Alert>
       </MainLayout>
@@ -383,6 +384,8 @@ export default function ImportData() {
         title="Importar Datos"
         description="Carga datos en lote desde archivos Excel"
       />
+
+      <RelbaseImport />
 
       <Tabs defaultValue="equipment" className="space-y-4" onValueChange={handleTabChange} value={importType}>
         <TabsList>
