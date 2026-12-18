@@ -28,20 +28,24 @@ import { useAuth } from '@/contexts/AuthContext';
 import fesaLogo from '@/assets/fesa-logo.png';
 import fesaIcon from '@/assets/fesa-icon.png';
 
+const ROLE_LABELS: Record<string, string> = {
+  admin: 'Administrador', secretaria: 'Secretaria', supervisor: 'Supervisor', technician: 'Técnico', bodeguero: 'Bodeguero',
+};
+
 const navigation = [
-  { name: 'Dashboard', href: '/', icon: LayoutDashboard, rolesAllowed: ['admin', 'technician', 'bodeguero', 'supervisor'] },
-  { name: 'Materiales', href: '/materials', icon: Package, rolesAllowed: ['admin', 'bodeguero', 'supervisor'] },
-  { name: 'Herramientas', href: '/tools', icon: Wrench, rolesAllowed: ['admin', 'bodeguero', 'supervisor'] },
-  { name: 'Ropa', href: '/clothing', icon: Shirt, rolesAllowed: ['admin', 'bodeguero', 'supervisor'] },
-  { name: 'EPP', href: '/epp', icon: Shield, rolesAllowed: ['admin', 'bodeguero', 'supervisor'] },
-  { name: 'Préstamo de Herramientas', href: '/loans', icon: HandCoins, rolesAllowed: ['admin', 'supervisor', 'bodeguero'] },
-  { name: 'Solicitudes', href: '/material-requests', icon: FileText, rolesAllowed: ['admin', 'supervisor', 'bodeguero', 'technician'] },
-  { name: 'Vehículos', href: '/vehicles', icon: Truck, rolesAllowed: ['admin', 'bodeguero', 'supervisor'] },
-  { name: 'Petróleo', href: '/fuel', icon: Fuel, rolesAllowed: ['admin', 'bodeguero', 'supervisor', 'technician'] },
-  { name: 'Importar Datos', href: '/import-data', icon: Download, rolesAllowed: ['admin', 'bodeguero'] },
-  { name: 'Permisos', href: '/leave', icon: CalendarDays, rolesAllowed: ['admin', 'supervisor', 'technician', 'bodeguero'] },
-  { name: 'Historial', href: '/history', icon: History, rolesAllowed: ['admin', 'supervisor', 'technician', 'bodeguero'] },
-  { name: 'Notificaciones', href: '/notifications', icon: Bell, rolesAllowed: ['admin', 'supervisor', 'technician', 'bodeguero'] },
+  { name: 'Dashboard', href: '/', icon: LayoutDashboard, rolesAllowed: ['admin', 'secretaria', 'technician', 'bodeguero', 'supervisor'] },
+  { name: 'Materiales', href: '/materials', icon: Package, rolesAllowed: ['admin', 'secretaria', 'bodeguero', 'supervisor'] },
+  { name: 'Herramientas', href: '/tools', icon: Wrench, rolesAllowed: ['admin', 'secretaria', 'bodeguero', 'supervisor'] },
+  { name: 'Ropa', href: '/clothing', icon: Shirt, rolesAllowed: ['admin', 'secretaria', 'bodeguero', 'supervisor'] },
+  { name: 'EPP', href: '/epp', icon: Shield, rolesAllowed: ['admin', 'secretaria', 'bodeguero', 'supervisor'] },
+  { name: 'Préstamo de Herramientas', href: '/loans', icon: HandCoins, rolesAllowed: ['admin', 'secretaria', 'supervisor', 'bodeguero'] },
+  { name: 'Solicitudes', href: '/material-requests', icon: FileText, rolesAllowed: ['admin', 'secretaria', 'supervisor', 'bodeguero', 'technician'] },
+  { name: 'Vehículos', href: '/vehicles', icon: Truck, rolesAllowed: ['admin', 'secretaria', 'bodeguero', 'supervisor'] },
+  { name: 'Petróleo', href: '/fuel', icon: Fuel, rolesAllowed: ['admin', 'secretaria', 'bodeguero', 'supervisor', 'technician'] },
+  { name: 'Importar Datos', href: '/import-data', icon: Download, rolesAllowed: ['admin', 'secretaria', 'bodeguero'] },
+  { name: 'Permisos', href: '/leave', icon: CalendarDays, rolesAllowed: ['admin', 'secretaria', 'supervisor', 'technician', 'bodeguero'] },
+  { name: 'Historial', href: '/history', icon: History, rolesAllowed: ['admin', 'secretaria', 'supervisor', 'technician', 'bodeguero'] },
+  { name: 'Notificaciones', href: '/notifications', icon: Bell, rolesAllowed: ['admin', 'secretaria', 'supervisor', 'technician', 'bodeguero'] },
   { name: 'Usuarios', href: '/users', icon: Users, adminOnly: true },
 ];
 
@@ -119,7 +123,7 @@ function NavContent({ collapsed, onNavigate }: NavContentProps) {
               <p className="font-semibold text-sm truncate">{userProfile.name}</p>
               <p className="text-xs text-sidebar-foreground/60">
                 {userProfile.username ? `${userProfile.username} · ` : ''}
-                <span className="capitalize">{userProfile.role}</span>
+                <span>{ROLE_LABELS[userProfile.role] || userProfile.role}</span>
               </p>
             </div>
           )}
