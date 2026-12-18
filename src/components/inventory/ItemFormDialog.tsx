@@ -18,6 +18,7 @@ import {
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
+import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { useCreateInventoryItem, useUpdateInventoryItem, InventoryItem } from '@/hooks/useDatabase';
 
@@ -28,6 +29,7 @@ const formSchema = z.object({
   min_stock: z.coerce.number().min(0, 'El stock mínimo debe ser 0 o más'),
   location: z.string().optional().default(''),
   description: z.string().max(500).optional(),
+  returnable: z.boolean().default(false),
 });
 
 type FormData = z.infer<typeof formSchema>;
@@ -53,6 +55,7 @@ export function ItemFormDialog({ open, onOpenChange, category, item }: ItemFormD
       min_stock: 1,
       location: '',
       description: '',
+      returnable: (category as string) === 'tool',
     },
   });
 
@@ -65,6 +68,7 @@ export function ItemFormDialog({ open, onOpenChange, category, item }: ItemFormD
         min_stock: item.min_stock,
         location: item.location,
         description: item.description || '',
+        returnable: item.returnable ?? (category as string) === 'tool',
       });
     } else {
       form.reset({
@@ -74,6 +78,7 @@ export function ItemFormDialog({ open, onOpenChange, category, item }: ItemFormD
         min_stock: 1,
         location: '',
         description: '',
+        returnable: (category as string) === 'tool',
       });
     }
   }, [item, form, open]);
@@ -94,8 +99,9 @@ export function ItemFormDialog({ open, onOpenChange, category, item }: ItemFormD
         min_stock: data.min_stock,
         location: data.location || '',
         description: data.description || null,
+        returnable: data.returnable,
         category,
-      });
+      } as never);
     }
     onOpenChange(false);
   };
@@ -210,6 +216,24 @@ export function ItemFormDialog({ open, onOpenChange, category, item }: ItemFormD
                     />
                   </FormControl>
                   <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name="returnable"
+              render={({ field }) => (
+                <FormItem className="flex items-center justify-between gap-4 rounded-lg border p-3">
+                  <div>
+                    <FormLabel className="text-base">Se devuelve</FormLabel>
+                    <p className="text-sm text-muted-foreground">
+                      Actívalo si el trabajador debe devolverlo (o devolver lo que sobre) después de usarlo.
+                    </p>
+                  </div>
+                  <FormControl>
+                    <Switch checked={field.value} onCheckedChange={field.onChange} />
+                  </FormControl>
                 </FormItem>
               )}
             />
