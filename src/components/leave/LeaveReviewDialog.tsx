@@ -42,7 +42,7 @@ export function LeaveReviewDialog({ request, open, onOpenChange, worker, allRequ
 
   if (!request) return null;
 
-  const isAdmin = userProfile?.role === 'admin';
+  const isAdmin = (userProfile?.role === 'admin' || userProfile?.role === 'secretaria');
   const isOwner = request.requester_id === userProfile?.user_id;
   const pending = request.status === 'pending';
   const st = STATUS_INFO[request.status];
