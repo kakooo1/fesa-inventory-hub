@@ -10,11 +10,12 @@ interface AuthContextType {
     user_id: string;
     name: string;
     email: string;
+    username?: string | null;
     role: 'admin' | 'supervisor' | 'technician' | 'bodeguero';
     active: boolean;
   } | null;
   loading: boolean;
-  signIn: (email: string, password: string) => Promise<{ error: Error | null }>;
+  signIn: (identifier: string, password: string) => Promise<{ error: Error | null }>;
   signUp: (email: string, password: string, name: string) => Promise<{ error: Error | null }>;
   signOut: () => Promise<void>;
 }
@@ -91,9 +92,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => subscription.unsubscribe();
   }, []);
 
-  const signIn = async (email: string, password: string) => {
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-    return { error: error as Error | null };
+  /** Acepta nombre de usuario (jperez) o correo (jperez@fesa.cl). */
+  const signIn = async (identifier: string, password: string) => {
+    const id = identifier.trim();
+    try {
+      if (id.includes('@')) {
+        const { error } = await supabase.auth.signInWithPassword({ email: id, password });
+        return { error: error ? new Error(error.message === 'Invalid login credentials' ? 'Usuario o contraseña incorrectos' : error.message) : null };
+      }
+      // Con usuario: el servidor busca el correo e inicia la sesión
+      const res = await fetch('/api/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: id, password }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) return { error: new Error(data.error || 'No se pudo ingresar') };
+      const { error } = await supabase.auth.setSession({
+        access_token: data.access_token,
+        refresh_token: data.refresh_token,
+      });
+      return { error: error ? new Error(error.message) : null };
+    } catch {
+      return { error: new Error('Sin conexión. Revisa internet e intenta de nuevo.') };
+    }
   };
 
   const signUp = async (email: string, password: string, name: string) => {
