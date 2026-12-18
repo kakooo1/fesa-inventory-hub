@@ -181,18 +181,14 @@ export function useUpdateWorkerData() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (w: { userId: string; rut: string | null; hireDate: string | null; perYear: number; adjustment: number }) => {
-      const { data, error } = await supabase
-        .from('profiles')
-        .update({
-          rut: w.rut,
-          hire_date: w.hireDate,
-          vacation_days_per_year: w.perYear,
-          vacation_adjustment: w.adjustment,
-        } as never)
-        .eq('user_id', w.userId)
-        .select('user_id');
+      const { error } = await supabase.rpc('set_worker_data' as never, {
+        p_user_id: w.userId,
+        p_rut: w.rut,
+        p_hire_date: w.hireDate,
+        p_per_year: w.perYear,
+        p_adjustment: w.adjustment,
+      } as never);
       if (error) throw error;
-      if (!data?.length) throw new Error('No tienes permiso para modificar estos datos');
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['workers'] });
