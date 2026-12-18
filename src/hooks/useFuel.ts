@@ -10,6 +10,7 @@ export interface FuelMovement {
   vehicle_id: string | null;
   vehicle_label: string | null;
   odometer_km: number | null;
+  full_tank?: boolean | null;
   moved_at: string;
   note: string | null;
   created_by: string | null;
@@ -73,6 +74,7 @@ export function useRegisterFuel() {
       odometer?: number | null;
       movedAt?: string;
       note?: string;
+      full?: boolean;
     }) => {
       const { error } = await supabase.rpc('register_fuel' as never, {
         p_kind: p.kind,
@@ -81,6 +83,7 @@ export function useRegisterFuel() {
         p_odometer: p.odometer ?? null,
         p_moved_at: p.movedAt ?? new Date().toISOString(),
         p_note: p.note ?? null,
+        p_full: p.full ?? true,
       } as never);
       if (error) throw error;
     },
@@ -111,31 +114,38 @@ export function useDeleteFuel() {
 export interface VehicleFuelStats {
   vehicleId: string;
   loads: number;
+  fullLoads: number;          // cargas con kilometraje que llenaron el estanque
   liters: number;
-  km: number | null;          // km recorridos entre la primera y la última carga con kilometraje
+  km: number | null;          // km entre la primera y la última carga completa
   kmPerLiter: number | null;  // rendimiento
   lastOdometer: number | null;
   lastAt: string | null;
 }
 
+const isFull = (m: FuelMovement) => m.full_tank !== false;
+
 /**
- * Rendimiento por el método de "estanque lleno": entre la primera y la última carga con kilometraje,
- * km recorridos / litros cargados (sin contar la primera carga, que llenó lo que se gastó antes).
+ * Rendimiento "de estanque lleno a estanque lleno": entre la primera y la última carga que llenó el estanque,
+ * km recorridos / litros cargados después de la primera (incluye las cargas parciales de en medio).
  */
 export function vehicleStats(vehicleId: string, moves: FuelMovement[]): VehicleFuelStats {
   const loads = moves.filter(m => m.kind === 'carga' && m.vehicle_id === vehicleId);
   const withKm = loads.filter(m => m.odometer_km != null).sort((a, b) => a.odometer_km! - b.odometer_km!);
+  const fulls = withKm.filter(isFull);
   let km: number | null = null;
   let kmPerLiter: number | null = null;
-  if (withKm.length >= 2) {
-    km = withKm[withKm.length - 1].odometer_km! - withKm[0].odometer_km!;
-    const liters = withKm.slice(1).reduce((s, m) => s + m.liters, 0);
+  if (fulls.length >= 2) {
+    const first = fulls[0].odometer_km!;
+    const last = fulls[fulls.length - 1].odometer_km!;
+    km = last - first;
+    const liters = withKm.filter(m => m.odometer_km! > first && m.odometer_km! <= last).reduce((s, m) => s + m.liters, 0);
     if (km > 0 && liters > 0) kmPerLiter = km / liters;
   }
   const latest = [...loads].sort((a, b) => b.moved_at.localeCompare(a.moved_at))[0];
   return {
     vehicleId,
     loads: loads.length,
+    fullLoads: fulls.length,
     liters: loads.reduce((s, m) => s + m.liters, 0),
     km,
     kmPerLiter,
@@ -144,14 +154,20 @@ export function vehicleStats(vehicleId: string, moves: FuelMovement[]): VehicleF
   };
 }
 
-/** Rendimiento de una carga respecto a la carga anterior del mismo vehículo. */
+/** Rendimiento desde la carga completa anterior hasta una carga completa con este km y litros. */
+export function efficiencyTo(vehicleId: string, km: number, liters: number, moves: FuelMovement[], skipId?: string): number | null {
+  const loads = moves.filter(x => x.kind === 'carga' && x.vehicle_id === vehicleId && x.odometer_km != null && x.id !== skipId);
+  const prev = loads.filter(x => isFull(x) && x.odometer_km! < km).sort((a, b) => b.odometer_km! - a.odometer_km!)[0];
+  if (!prev) return null;
+  const between = loads.filter(x => x.odometer_km! > prev.odometer_km! && x.odometer_km! < km).reduce((s, x) => s + x.liters, 0);
+  const total = between + liters;
+  return total > 0 && km > prev.odometer_km! ? (km - prev.odometer_km!) / total : null;
+}
+
+/** Rendimiento de una carga completa respecto a la carga completa anterior (las parciales dan "—"). */
 export function loadEfficiency(m: FuelMovement, moves: FuelMovement[]): number | null {
-  if (m.kind !== 'carga' || m.odometer_km == null || !m.vehicle_id) return null;
-  const prev = moves
-    .filter(x => x.kind === 'carga' && x.vehicle_id === m.vehicle_id && x.odometer_km != null && x.odometer_km < m.odometer_km!)
-    .sort((a, b) => b.odometer_km! - a.odometer_km!)[0];
-  if (!prev || m.liters <= 0) return null;
-  return (m.odometer_km - prev.odometer_km!) / m.liters;
+  if (m.kind !== 'carga' || m.odometer_km == null || !m.vehicle_id || !isFull(m)) return null;
+  return efficiencyTo(m.vehicle_id, m.odometer_km, m.liters, moves, m.id);
 }
 
 export const fmtL = (n: number) => n.toLocaleString('es-CL', { maximumFractionDigits: 1 });
@@ -229,11 +245,12 @@ export function useRequestFuel() {
 export function useDeliverFuelRequest() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (p: { id: string; liters: number; odometer?: number | null }) => {
+    mutationFn: async (p: { id: string; liters: number; odometer?: number | null; full?: boolean }) => {
       const { error } = await supabase.rpc('deliver_fuel_request' as never, {
         p_request_id: p.id,
         p_liters: p.liters,
         p_odometer: p.odometer ?? null,
+        p_full: p.full ?? true,
       } as never);
       if (error) throw error;
     },
