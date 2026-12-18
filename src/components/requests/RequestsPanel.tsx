@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import {
-  Plus, Clock, PackageCheck, CalendarDays, CheckCircle2, XCircle, AlertTriangle, Undo2, ArrowRight, ClipboardList, CalendarCheck, ThumbsUp,
+  Plus, Clock, PackageCheck, CalendarDays, CheckCircle2, XCircle, AlertTriangle, Undo2, ArrowRight, ClipboardList, CalendarCheck, ThumbsUp, Fuel,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -11,6 +11,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useLoans, useMaterialRequests, type MaterialRequestWithItems } from '@/hooks/useDatabase';
 import { MaterialRequestForm } from './MaterialRequestForm';
 import { useLeaveRequests } from '@/hooks/useLeave';
+import { useFuelRequests } from '@/hooks/useFuel';
 import { describeLeave } from '@/components/leave/leaveUtils';
 
 type Tone = 'wait' | 'progress' | 'ready' | 'out' | 'late' | 'rejected';
@@ -114,10 +115,15 @@ export function MyRequestsPanel() {
           <h2 className="text-2xl font-bold">Mis solicitudes</h2>
           <p className="text-base text-muted-foreground">Aquí ves en qué va cada cosa que pediste.</p>
         </div>
-        <Button onClick={() => setFormOpen(true)} size="lg" className="h-12 text-base gap-2">
-          <Plus className="h-5 w-5" />
-          Pedir materiales
-        </Button>
+        <div className="flex flex-col sm:flex-row gap-2">
+          <Button asChild variant="outline" size="lg" className="h-12 text-base gap-2">
+            <Link to="/fuel-request"><Fuel className="h-5 w-5" /> Pedir petróleo</Link>
+          </Button>
+          <Button onClick={() => setFormOpen(true)} size="lg" className="h-12 text-base gap-2">
+            <Plus className="h-5 w-5" />
+            Pedir materiales
+          </Button>
+        </div>
       </div>
 
       {isLoading ? (
@@ -191,6 +197,8 @@ export function StaffRequestsPanel() {
   const { data: leaves = [] } = useLeaveRequests();
   const pendingLeaves = leaves.filter(l => l.status === 'pending');
   const adminLike = role === 'admin' || role === 'secretaria';
+  const { data: fuelReqs = [] } = useFuelRequests();
+  const pendingFuel = fuelReqs.filter(f => f.status === 'pending');
   const monthAgo = Date.now() - 30 * 86400000;
   const approvedLeavesMonth = leaves.filter(l => l.status === 'approved' && l.decided_at && new Date(l.decided_at).getTime() > monthAgo);
   const todayYmd = new Date().toLocaleDateString('en-CA');
@@ -218,6 +226,7 @@ export function StaffRequestsPanel() {
     (role === 'admin' || role === 'secretaria') && { n: pendingLeaves.length, label: 'Permisos por aprobar', hint: 'Permisos y vacaciones', tone: 'wait' as Tone, Icon: CalendarDays, href: '/leave' },
     { n: preparing.length, label: 'En preparación', hint: role === 'bodeguero' ? 'Debes prepararlas' : 'Bodega las está preparando', tone: 'progress' as Tone, Icon: PackageCheck },
     { n: ready.length, label: 'Listas para entregar', hint: 'Esperan que las retiren', tone: 'ready' as Tone, Icon: CheckCircle2 },
+    (adminLike || role === 'bodeguero') && { n: pendingFuel.length, label: 'Petróleo por cargar', hint: 'Pedidos de técnicos y supervisores', tone: 'progress' as Tone, Icon: Fuel, href: '/fuel' },
     { n: lateLoans.length, label: 'Devoluciones atrasadas', hint: 'Herramientas fuera de plazo', tone: 'late' as Tone, Icon: AlertTriangle },
     adminLike && { n: approvedMonth.length, label: 'Aprobadas (30 días)', hint: 'Solicitudes de materiales', tone: 'ready' as Tone, Icon: ThumbsUp, href: '/history' },
     adminLike && { n: approvedLeavesMonth.length, label: 'Permisos aprobados', hint: 'Últimos 30 días', tone: 'ready' as Tone, Icon: CalendarCheck, href: '/leave' },
