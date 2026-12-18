@@ -34,7 +34,7 @@ const usernameSchema = z.string().trim().toLowerCase().regex(/^[a-z0-9._-]{3,30}
 const editFormSchema = z.object({
   name: z.string().min(1, 'El nombre es requerido').max(100),
   username: usernameSchema,
-  role: z.enum(['admin', 'supervisor', 'technician', 'bodeguero']),
+  role: z.enum(['admin', 'supervisor', 'technician', 'bodeguero', 'secretaria']),
   active: z.boolean(),
 });
 
@@ -43,13 +43,13 @@ const createFormSchema = z.object({
   username: usernameSchema,
   email: z.union([z.literal(''), z.string().email('Correo inválido')]),
   password: z.string().min(6, 'La contraseña debe tener al menos 6 caracteres'),
-  role: z.enum(['admin', 'supervisor', 'technician', 'bodeguero']),
+  role: z.enum(['admin', 'supervisor', 'technician', 'bodeguero', 'secretaria']),
 });
 
 type EditFormData = z.infer<typeof editFormSchema>;
 type CreateFormData = z.infer<typeof createFormSchema>;
 
-type ProfileWithRole = Profile & { role: 'admin' | 'supervisor' | 'technician' | 'bodeguero' };
+type ProfileWithRole = Profile & { role: 'admin' | 'supervisor' | 'technician' | 'bodeguero' | 'secretaria' };
 
 interface UserFormDialogProps {
   open: boolean;
@@ -226,6 +226,7 @@ export function UserFormDialog({ open, onOpenChange, user }: UserFormDialogProps
                       </FormControl>
                       <SelectContent>
                         <SelectItem value="admin">Administrador</SelectItem>
+                      <SelectItem value="secretaria">Secretaria (permisos, sin gestionar usuarios)</SelectItem>
                         <SelectItem value="supervisor">Supervisor</SelectItem>
                         <SelectItem value="technician">Técnico</SelectItem>
                         <SelectItem value="bodeguero">Bodeguero</SelectItem>
@@ -368,6 +369,7 @@ export function UserFormDialog({ open, onOpenChange, user }: UserFormDialogProps
                     </FormControl>
                     <SelectContent>
                       <SelectItem value="admin">Administrador</SelectItem>
+                      <SelectItem value="secretaria">Secretaria (permisos, sin gestionar usuarios)</SelectItem>
                       <SelectItem value="supervisor">Supervisor</SelectItem>
                       <SelectItem value="technician">Técnico</SelectItem>
                       <SelectItem value="bodeguero">Bodeguero</SelectItem>
