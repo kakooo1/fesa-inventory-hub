@@ -7,6 +7,7 @@ import { PageHeader } from '@/components/ui/page-header';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -15,7 +16,7 @@ import { cn } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
 import { useVehicles, type Vehicle } from '@/hooks/useDatabase';
 import {
-  fmtL, fuelDelta, loadEfficiency, TANK_CAPACITY, tankLevel, useDeleteFuel, useSetTankLevel, useFuelMovements, useRegisterFuel, vehicleStats,
+  efficiencyTo, fmtL, fuelDelta, loadEfficiency, TANK_CAPACITY, tankLevel, useDeleteFuel, useSetTankLevel, useFuelMovements, useRegisterFuel, vehicleStats,
   useFuelRequests, useDeliverFuelRequest, useRejectFuelRequest, FUEL_REQUEST_STATUS,
   type FuelMovement, type FuelRequest,
 } from '@/hooks/useFuel';
@@ -92,7 +93,8 @@ function CargaDialog({
   const [odo, setOdo] = useState('');
   const [when, setWhen] = useState(nowLocal());
   const [note, setNote] = useState('');
-  useEffect(() => { if (open) { setVehicleId(''); setLiters(''); setOdo(''); setWhen(nowLocal()); setNote(''); } }, [open]);
+  const [full, setFull] = useState(true);
+  useEffect(() => { if (open) { setVehicleId(''); setLiters(''); setOdo(''); setWhen(nowLocal()); setNote(''); setFull(true); } }, [open]);
 
   const vehicle = vehicles.find(v => v.id === vehicleId);
   const lastOdo = vehicleId ? vehicleStats(vehicleId, moves).lastOdometer ?? (vehicle?.current_km || null) : null;
@@ -100,7 +102,7 @@ function CargaDialog({
   const k = odo === '' ? null : num(odo);
   const ok = !!vehicleId && l > 0 && (k == null || k >= 0);
   const odoLow = k != null && lastOdo != null && k < lastOdo;
-  const preview = k != null && lastOdo != null && k > lastOdo && l > 0 ? (k - lastOdo) / l : null;
+  const preview = full && vehicleId && k != null && l > 0 ? efficiencyTo(vehicleId, k, l, moves) : null;
 
   return (
     <Dialog open={open} onOpenChange={(o) => !reg.isPending && onOpenChange(o)}>
@@ -137,7 +139,14 @@ function CargaDialog({
           )}
           {odoLow && <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">El kilometraje es menor que el último registrado. Revisa el número.</p>}
           {l > tank && <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">Es más de lo que queda en el estanque según el sistema. ¿Falta registrar un ingreso?</p>}
-          {preview != null && <p className="text-sm text-green-800 bg-green-50 border border-green-200 rounded-lg px-3 py-2">Rendimiento desde la carga anterior: <strong>{preview.toFixed(1).replace('.', ',')} km/L</strong></p>}
+          {preview != null && <p className="text-sm text-green-800 bg-green-50 border border-green-200 rounded-lg px-3 py-2">Rendimiento desde la carga completa anterior: <strong>{preview.toFixed(1).replace('.', ',')} km/L</strong></p>}
+          <div className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2.5">
+            <div>
+              <Label htmlFor="c-full" className="text-sm font-medium">¿Se llenó el estanque del vehículo?</Label>
+              <p className="text-xs text-muted-foreground">Si no lo llenaron, apágalo: así el rendimiento sale correcto.</p>
+            </div>
+            <Switch id="c-full" checked={full} onCheckedChange={setFull} />
+          </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <Label htmlFor="c-d">Fecha y hora</Label>
@@ -154,7 +163,7 @@ function CargaDialog({
               className="h-11 gap-2"
               disabled={!ok || reg.isPending}
               onClick={async () => {
-                await reg.mutateAsync({ kind: 'carga', liters: l, vehicleId, odometer: k, movedAt: new Date(when).toISOString(), note });
+                await reg.mutateAsync({ kind: 'carga', liters: l, vehicleId, odometer: k, movedAt: new Date(when).toISOString(), note, full });
                 onOpenChange(false);
               }}
             >
@@ -171,8 +180,9 @@ function DeliverDialog({ req, onClose, tank }: { req: FuelRequest | null; onClos
   const deliver = useDeliverFuelRequest();
   const [liters, setLiters] = useState('');
   const [odo, setOdo] = useState('');
+  const [full, setFull] = useState(true);
   useEffect(() => {
-    if (req) { setLiters(req.liters_requested ? String(req.liters_requested) : ''); setOdo(String(req.odometer_km)); }
+    if (req) { setLiters(req.liters_requested ? String(req.liters_requested) : ''); setOdo(String(req.odometer_km)); setFull(!req.liters_requested); }
   }, [req]);
   if (!req) return null;
   const l = num(liters);
@@ -196,12 +206,19 @@ function DeliverDialog({ req, onClose, tank }: { req: FuelRequest | null; onClos
               <Input id="d-k" type="number" inputMode="numeric" min={0} step="any" value={odo} onChange={(e) => setOdo(e.target.value)} className="h-12 text-lg" />
             </div>
           </div>
+          <div className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2.5">
+            <div>
+              <Label htmlFor="d-full" className="text-sm font-medium">¿Se llenó el estanque del vehículo?</Label>
+              <p className="text-xs text-muted-foreground">Si no lo llenaron, apágalo: así el rendimiento sale correcto.</p>
+            </div>
+            <Switch id="d-full" checked={full} onCheckedChange={setFull} />
+          </div>
           {req.note && <p className="text-sm text-muted-foreground">Comentario: {req.note}</p>}
           {l > tank && <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">Es más de lo que queda en el estanque según el sistema.</p>}
           <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
             <Button variant="outline" className="h-11" onClick={onClose} disabled={deliver.isPending}>Cancelar</Button>
             <Button className="h-11 gap-2" disabled={!ok || deliver.isPending}
-              onClick={async () => { await deliver.mutateAsync({ id: req.id, liters: l, odometer: k }); onClose(); }}>
+              onClick={async () => { await deliver.mutateAsync({ id: req.id, liters: l, odometer: k, full }); onClose(); }}>
               {deliver.isPending && <Loader2 className="h-4 w-4 animate-spin" />} Confirmar carga
             </Button>
           </div>
@@ -452,7 +469,7 @@ export default function FuelPage() {
                       <td className="px-3 py-2.5 text-right">
                         {s.kmPerLiter != null
                           ? <span className="font-bold text-base">{s.kmPerLiter.toFixed(1).replace('.', ',')} <span className="text-xs font-normal">km/L</span></span>
-                          : <span className="text-muted-foreground text-xs">{s.loads ? 'falta otra carga con km' : 'sin cargas'}</span>}
+                          : <span className="text-muted-foreground text-xs">{s.loads ? 'faltan 2 cargas completas con km' : 'sin cargas'}</span>}
                       </td>
                       <td className="px-3 py-2.5 text-right">{s.lastOdometer != null ? fmtL(s.lastOdometer) : '—'}</td>
                       <td className="px-3 py-2.5 whitespace-nowrap">{s.lastAt ? format(new Date(s.lastAt), 'dd/MM/yyyy HH:mm', { locale: es }) : '—'}</td>
@@ -506,6 +523,7 @@ export default function FuelPage() {
                             : m.kind === 'ajuste'
                               ? <span className="font-medium text-amber-700">Ajuste de nivel</span>
                               : <span className="font-medium">Carga a {v?.plate || m.vehicle_label || 'vehículo'}</span>}
+                          {m.kind === 'carga' && <span className="ml-2 text-xs text-muted-foreground">{m.full_tank === false ? '(parcial)' : '(llenó)'}</span>}
                           {m.note && <p className="text-xs text-muted-foreground">{m.note}</p>}
                         </td>
                         <td className={cn('px-3 py-2.5 text-right font-semibold', fuelDelta(m) > 0 ? 'text-green-700' : '')}>
