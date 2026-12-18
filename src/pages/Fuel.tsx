@@ -15,7 +15,7 @@ import { cn } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
 import { useVehicles, type Vehicle } from '@/hooks/useDatabase';
 import {
-  fmtL, loadEfficiency, TANK_CAPACITY, useDeleteFuel, useFuelMovements, useRegisterFuel, vehicleStats,
+  fmtL, fuelDelta, loadEfficiency, TANK_CAPACITY, tankLevel, useDeleteFuel, useSetTankLevel, useFuelMovements, useRegisterFuel, vehicleStats,
   useFuelRequests, useDeliverFuelRequest, useRejectFuelRequest, FUEL_REQUEST_STATUS,
   type FuelMovement, type FuelRequest,
 } from '@/hooks/useFuel';
@@ -31,12 +31,13 @@ const vLabel = (v?: Vehicle) => (v ? `${v.plate}${v.brand || v.model ? ` · ${[v
 
 /* ---------------- Diálogos ---------------- */
 
-function IngresoDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
+function IngresoDialog({ open, onOpenChange, tank }: { open: boolean; onOpenChange: (o: boolean) => void; tank: number }) {
   const reg = useRegisterFuel();
+  const suggested = () => String(Math.max(0, Math.round((TANK_CAPACITY - tank) * 100) / 100) || TANK_CAPACITY);
   const [liters, setLiters] = useState(String(TANK_CAPACITY));
   const [when, setWhen] = useState(nowLocal());
   const [note, setNote] = useState('');
-  useEffect(() => { if (open) { setLiters(String(TANK_CAPACITY)); setWhen(nowLocal()); setNote(''); } }, [open]);
+  useEffect(() => { if (open) { setLiters(suggested()); setWhen(nowLocal()); setNote(''); } }, [open]);
   const ok = num(liters) > 0;
 
   return (
@@ -47,8 +48,12 @@ function IngresoDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o
           <DialogDescription>Registra cuando llega el camión y se carga el estanque.</DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
+          <div className="rounded-lg bg-muted/60 px-3 py-2 text-sm">
+            Ahora hay <b>{fmtL(tank)} L</b> en el estanque · quedará con <b>{fmtL(tank + (ok ? num(liters) : 0))} L</b>
+            {tank + (ok ? num(liters) : 0) > TANK_CAPACITY && <span className="text-amber-700"> (pasa los {fmtL(TANK_CAPACITY)} L de capacidad)</span>}
+          </div>
           <div>
-            <Label htmlFor="in-l">Litros</Label>
+            <Label htmlFor="in-l">Litros que ingresan</Label>
             <Input id="in-l" type="number" inputMode="decimal" min={0} step="any" value={liters} onChange={(e) => setLiters(e.target.value)} className="h-12 text-lg" />
           </div>
           <div>
@@ -206,6 +211,51 @@ function DeliverDialog({ req, onClose, tank }: { req: FuelRequest | null; onClos
   );
 }
 
+function NivelDialog({ open, onOpenChange, tank }: { open: boolean; onOpenChange: (o: boolean) => void; tank: number }) {
+  const set = useSetTankLevel();
+  const [level, setLevel] = useState('');
+  const [note, setNote] = useState('');
+  useEffect(() => { if (open) { setLevel(String(Math.round(tank * 100) / 100)); setNote(''); } }, [open, tank]);
+  const valid = level.trim() !== '' && num(level) >= 0;
+  const diff = valid ? num(level) - tank : 0;
+
+  return (
+    <Dialog open={open} onOpenChange={(o) => !set.isPending && onOpenChange(o)}>
+      <DialogContent className="sm:max-w-[440px]">
+        <DialogHeader>
+          <DialogTitle>Nivel actual del estanque</DialogTitle>
+          <DialogDescription>Escribe cuántos litros hay realmente (medición con varilla o lectura). El sistema guarda la diferencia como un ajuste.</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4">
+          <div>
+            <Label htmlFor="lv-l">Litros que hay ahora</Label>
+            <Input id="lv-l" type="number" inputMode="decimal" min={0} step="any" value={level} onChange={(e) => setLevel(e.target.value)} className="h-12 text-lg" />
+            <p className="text-xs text-muted-foreground mt-1">
+              El sistema calcula {fmtL(tank)} L.{' '}
+              {valid && diff !== 0 && <b className={diff > 0 ? 'text-green-700' : 'text-red-700'}>Ajuste: {diff > 0 ? '+' : '−'}{fmtL(Math.abs(diff))} L</b>}
+              {valid && diff === 0 && 'Coincide, no hay nada que ajustar.'}
+            </p>
+          </div>
+          <div>
+            <Label htmlFor="lv-n">Nota (opcional)</Label>
+            <Input id="lv-n" placeholder="Ej: saldo inicial, medición con varilla…" value={note} onChange={(e) => setNote(e.target.value)} className="h-11" />
+          </div>
+          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2">
+            <Button variant="outline" className="h-11" onClick={() => onOpenChange(false)} disabled={set.isPending}>Cancelar</Button>
+            <Button
+              className="h-11 gap-2"
+              disabled={!valid || diff === 0 || set.isPending}
+              onClick={async () => { await set.mutateAsync({ level: num(level), note }); onOpenChange(false); }}
+            >
+              {set.isPending && <Loader2 className="h-4 w-4 animate-spin" />} Guardar nivel
+            </Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 /* ---------------- Página ---------------- */
 
 export default function FuelPage() {
@@ -223,14 +273,12 @@ export default function FuelPage() {
   const [delivering, setDelivering] = useState<FuelRequest | null>(null);
 
   const [ingresoOpen, setIngresoOpen] = useState(false);
+  const [nivelOpen, setNivelOpen] = useState(false);
   const [cargaOpen, setCargaOpen] = useState(false);
   const [filterVehicle, setFilterVehicle] = useState('all');
   const [tab, setTab] = useState('pedidos');
 
-  const tank = useMemo(
-    () => moves.reduce((s, m) => s + (m.kind === 'ingreso' ? m.liters : -m.liters), 0),
-    [moves]
-  );
+  const tank = useMemo(() => tankLevel(moves), [moves]);
   const monthKey = new Date().toISOString().slice(0, 7);
   const monthLoads = moves.filter(m => m.kind === 'carga' && m.moved_at.slice(0, 7) === monthKey).reduce((s, m) => s + m.liters, 0);
   const lastIngreso = moves.find(m => m.kind === 'ingreso');
@@ -249,6 +297,11 @@ export default function FuelPage() {
       <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 mb-6">
         <PageHeader title="Petróleo" description="Estanque, cargas a vehículos y rendimiento" />
         <div className="flex flex-col sm:flex-row gap-2">
+          {canIngreso && (
+            <Button variant="outline" size="lg" className="h-12 gap-2" onClick={() => setNivelOpen(true)}>
+              <Gauge className="h-5 w-5" /> Nivel del estanque
+            </Button>
+          )}
           {canIngreso && (
             <Button variant="outline" size="lg" className="h-12 gap-2" onClick={() => setIngresoOpen(true)}>
               <Droplet className="h-5 w-5" /> Ingreso al estanque
@@ -269,7 +322,7 @@ export default function FuelPage() {
             <div className={cn('h-full rounded-full', tank < TANK_CAPACITY * 0.15 ? 'bg-red-500' : 'bg-primary')} style={{ width: `${pct}%` }} />
           </div>
           <p className="text-xs text-muted-foreground mt-1">
-            {lastIngreso ? `Último ingreso: ${fmtL(lastIngreso.liters)} L el ${format(new Date(lastIngreso.moved_at), 'dd/MM/yyyy', { locale: es })}` : 'Aún no hay ingresos registrados'}
+            {`Capacidad ${fmtL(TANK_CAPACITY)} L · `}{lastIngreso ? `último ingreso ${fmtL(lastIngreso.liters)} L el ${format(new Date(lastIngreso.moved_at), 'dd/MM/yyyy', { locale: es })}` : 'aún no hay ingresos registrados'}
           </p>
         </div>
         <div className="rounded-xl border p-4">
@@ -450,11 +503,13 @@ export default function FuelPage() {
                         <td className="px-3 py-2.5 min-w-[180px]">
                           {m.kind === 'ingreso'
                             ? <span className="font-medium text-green-700">Ingreso al estanque</span>
-                            : <span className="font-medium">Carga a {v?.plate || m.vehicle_label || 'vehículo'}</span>}
+                            : m.kind === 'ajuste'
+                              ? <span className="font-medium text-amber-700">Ajuste de nivel</span>
+                              : <span className="font-medium">Carga a {v?.plate || m.vehicle_label || 'vehículo'}</span>}
                           {m.note && <p className="text-xs text-muted-foreground">{m.note}</p>}
                         </td>
-                        <td className={cn('px-3 py-2.5 text-right font-semibold', m.kind === 'ingreso' ? 'text-green-700' : '')}>
-                          {m.kind === 'ingreso' ? '+' : '−'}{fmtL(m.liters)}
+                        <td className={cn('px-3 py-2.5 text-right font-semibold', fuelDelta(m) > 0 ? 'text-green-700' : '')}>
+                          {fuelDelta(m) > 0 ? '+' : '−'}{fmtL(m.liters)}
                         </td>
                         <td className="px-3 py-2.5 text-right">{m.odometer_km != null ? fmtL(m.odometer_km) : '—'}</td>
                         <td className="px-3 py-2.5 text-right">{eff != null ? eff.toFixed(1).replace('.', ',') : '—'}</td>
@@ -483,7 +538,8 @@ export default function FuelPage() {
         </Tabs>
       )}
 
-      <IngresoDialog open={ingresoOpen} onOpenChange={setIngresoOpen} />
+      <IngresoDialog open={ingresoOpen} onOpenChange={setIngresoOpen} tank={tank} />
+      <NivelDialog open={nivelOpen} onOpenChange={setNivelOpen} tank={tank} />
       <DeliverDialog req={delivering} onClose={() => setDelivering(null)} tank={tank} />
       <CargaDialog open={cargaOpen} onOpenChange={setCargaOpen} vehicles={vehicles} moves={moves} tank={tank} />
     </MainLayout>
