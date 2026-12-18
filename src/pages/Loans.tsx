@@ -113,7 +113,7 @@ export default function Loans() {
   if (isLoading) {
     return (
       <MainLayout>
-        <PageHeader title="Préstamo de herramientas" />
+        <PageHeader title="Préstamo de Herramientas" />
         <div className="space-y-4">
           <Skeleton className="h-10 w-64" />
           <Skeleton className="h-64 w-full rounded-xl" />
@@ -125,7 +125,7 @@ export default function Loans() {
   return (
     <MainLayout>
       <PageHeader 
-        title="Préstamo de herramientas"
+        title="Préstamo de Herramientas"
         description="Gestiona los préstamos de herramientas y materiales"
         actions={
           <Button onClick={() => setDialogOpen(true)}>

@@ -85,6 +85,7 @@ export default function HistoryPage() {
             nameOf(r),
             r.id.slice(0, 8),
             r.notes || '',
+            r.task_number || '',
             ...(r.material_request_items || []).map(i => i.inventory_items?.name || ''),
           ].join(' '));
           if (!text.includes(q)) return false;
@@ -111,7 +112,7 @@ export default function HistoryPage() {
           <Input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder={seesAll ? 'Buscar material, persona o N°…' : 'Buscar material o N°…'}
+            placeholder={seesAll ? 'Buscar material, persona, N° o tarea 2W…' : 'Buscar material, N° o tarea 2W…'}
             className="pl-9 h-11"
           />
         </div>
@@ -157,6 +158,7 @@ export default function HistoryPage() {
               <tr>
                 <th className="px-3 py-2.5 text-left font-medium">Fecha</th>
                 <th className="px-3 py-2.5 text-left font-medium">N°</th>
+                <th className="px-3 py-2.5 text-left font-medium">Tarea 2W</th>
                 {seesAll && <th className="px-3 py-2.5 text-left font-medium">Solicitante</th>}
                 <th className="px-3 py-2.5 text-left font-medium">Qué pidió</th>
                 <th className="px-3 py-2.5 text-left font-medium">Estado</th>
@@ -172,6 +174,7 @@ export default function HistoryPage() {
                   <tr key={r.id} className="border-b last:border-0 hover:bg-muted/30 align-top">
                     <td className="px-3 py-2.5 whitespace-nowrap">{fmt(r.request_date || r.created_at)}</td>
                     <td className="px-3 py-2.5 font-mono text-xs text-muted-foreground">{r.id.slice(0, 8).toUpperCase()}</td>
+                    <td className="px-3 py-2.5 whitespace-nowrap">{r.task_number || '-'}</td>
                     {seesAll && <td className="px-3 py-2.5 whitespace-nowrap font-medium">{nameOf(r)}</td>}
                     <td className="px-3 py-2.5 min-w-[220px]">
                       {items.map(it => (
