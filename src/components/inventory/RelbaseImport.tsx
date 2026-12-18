@@ -124,6 +124,7 @@ export function RelbaseImport() {
       reset();
     } finally {
       setReading(false);
+      if (inputRef.current) inputRef.current.value = ''; // permite volver a subir el mismo archivo
     }
   };
 
