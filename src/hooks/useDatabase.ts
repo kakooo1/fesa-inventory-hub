@@ -710,6 +710,7 @@ export interface MaterialRequest {
   picked_up_date: string | null;
   needed_by: string | null;
   expected_return: string | null;
+  task_number?: string | null;
   picked_up_by?: string | null;
   picked_up_at?: string | null;
   rejected_date?: string | null;
@@ -826,12 +827,14 @@ export function useCreateMaterialRequest() {
       notes,
       needed_by,
       expected_return,
+      task_number,
     }: {
       requester_id: string;
       items: Array<{ material_id: string; quantity_requested: number; notes?: string }>;
       notes?: string;
       needed_by?: string | null;
       expected_return?: string | null;
+      task_number?: string | null;
     }) => {
       // Create the request
       const { data: request, error: requestError } = await supabase
@@ -842,6 +845,7 @@ export function useCreateMaterialRequest() {
           status: 'pending',
           needed_by: needed_by || null,
           expected_return: expected_return || null,
+          task_number: task_number?.trim() || null,
         } as never)
         .select()
         .single();
