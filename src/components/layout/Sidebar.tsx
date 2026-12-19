@@ -18,7 +18,9 @@ import {
   KeyRound,
   History,
   CalendarDays,
-  Fuel
+  Fuel,
+  PackagePlus,
+  Hammer
 } from 'lucide-react';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { useState } from 'react';
@@ -39,6 +41,8 @@ const navigation = [
   { name: 'Ropa', href: '/clothing', icon: Shirt, rolesAllowed: ['admin', 'secretaria', 'bodeguero', 'supervisor'] },
   { name: 'EPP', href: '/epp', icon: Shield, rolesAllowed: ['admin', 'secretaria', 'bodeguero', 'supervisor'] },
   { name: 'Préstamo de Herramientas', href: '/loans', icon: HandCoins, rolesAllowed: ['admin', 'secretaria', 'supervisor', 'bodeguero'] },
+  { name: 'Pedir materiales', href: '/material-requests?nuevo=material', icon: PackagePlus, rolesAllowed: ['supervisor', 'technician'] },
+  { name: 'Pedir herramientas', href: '/material-requests?nuevo=herramienta', icon: Hammer, rolesAllowed: ['supervisor', 'technician'] },
   { name: 'Solicitudes', href: '/material-requests', icon: FileText, rolesAllowed: ['admin', 'secretaria', 'supervisor', 'bodeguero', 'technician'] },
   { name: 'Vehículos', href: '/vehicles', icon: Truck, rolesAllowed: ['admin', 'secretaria', 'bodeguero', 'supervisor'] },
   { name: 'Petróleo', href: '/fuel', icon: Fuel, rolesAllowed: ['admin', 'secretaria', 'bodeguero'] },
@@ -84,7 +88,8 @@ function NavContent({ collapsed, onNavigate }: NavContentProps) {
       {/* Navigation */}
       <nav className="flex-1 py-6 px-3 space-y-2 overflow-y-auto">
         {filteredNav.map((item) => {
-          const isActive = location.pathname === item.href;
+          const [itemPath, itemQuery = ''] = item.href.split('?');
+          const isActive = location.pathname === itemPath && (itemQuery ? location.search === `?${itemQuery}` : !location.search.includes('nuevo='));
           return (
             <Link
               key={item.name}
