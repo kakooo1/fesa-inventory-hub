@@ -1,0 +1,13 @@
+{
+  "name": "FESA Gestión",
+  "short_name": "FESA",
+  "description": "Sistema de Gestión de Inventario FESA",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#1e3a8a",
+  "icons": [
+    { "src": "/fesa-icon.png", "sizes": "225x225", "type": "image/png", "purpose": "any" }
+  ]
+}
