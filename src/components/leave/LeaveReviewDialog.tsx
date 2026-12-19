@@ -44,6 +44,8 @@ export function LeaveReviewDialog({ request, open, onOpenChange, worker, allRequ
 
   const isAdmin = (userProfile?.role === 'admin' || userProfile?.role === 'secretaria');
   const isOwner = request.requester_id === userProfile?.user_id;
+  // La secretaria no aprueba su propia solicitud: la aprueba el administrador
+  const canDecide = isAdmin && (userProfile?.role === 'admin' || !isOwner);
   const pending = request.status === 'pending';
   const st = STATUS_INFO[request.status];
   const days = Number(request.days);
@@ -131,7 +133,11 @@ export function LeaveReviewDialog({ request, open, onOpenChange, worker, allRequ
             </div>
           )}
 
-          {isAdmin && pending && (
+          {isAdmin && pending && !canDecide && (
+            <p className="text-sm rounded-lg bg-amber-50 border border-amber-200 text-amber-900 px-3 py-2">Tu solicitud la revisa y aprueba el administrador.</p>
+          )}
+
+          {canDecide && pending && (
             <div className="space-y-3">
               <div>
                 <Label htmlFor="lv-comment">Comentario para el trabajador (opcional)</Label>
@@ -152,13 +158,13 @@ export function LeaveReviewDialog({ request, open, onOpenChange, worker, allRequ
               Descargar PDF
             </Button>
 
-            {isOwner && pending && !isAdmin && (
+            {isOwner && pending && !canDecide && (
               <Button variant="outline" className="h-11" disabled={busy} onClick={async () => { await cancel.mutateAsync(request.id); onOpenChange(false); }}>
                 Anular mi solicitud
               </Button>
             )}
 
-            {isAdmin && pending && (
+            {canDecide && pending && (
               <>
                 <Button variant="outline" className="h-11 gap-2 text-red-700 border-red-200 hover:bg-red-50" disabled={busy} onClick={() => doDecide(false)}>
                   <X className="h-4 w-4" /> Rechazar
