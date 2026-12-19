@@ -75,6 +75,8 @@ export interface Profile {
   name: string;
   email: string;
   username?: string | null;
+  notify_email?: string | null;
+  notify_email_enabled?: boolean | null;
   active: boolean;
   created_at: string;
   updated_at: string;
