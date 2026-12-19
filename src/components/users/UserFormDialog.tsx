@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { supabase } from '@/integrations/supabase/client';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -63,6 +65,8 @@ export function UserFormDialog({ open, onOpenChange, user }: UserFormDialogProps
   const createUserMutation = useCreateUser();
   const { toast } = useToast();
   const [showPassword, setShowPassword] = useState(false);
+  const [noticeEmail, setNoticeEmail] = useState('');
+  const qc = useQueryClient();
 
   const editForm = useForm<EditFormData>({
     resolver: zodResolver(editFormSchema),
@@ -93,6 +97,7 @@ export function UserFormDialog({ open, onOpenChange, user }: UserFormDialogProps
         role: user.role,
         active: user.active,
       });
+      setNoticeEmail(user.notify_email || '');
     } else {
       createForm.reset({
         name: '',
@@ -115,6 +120,13 @@ export function UserFormDialog({ open, onOpenChange, user }: UserFormDialogProps
         username: data.username,
         active: data.active,
       });
+
+      // Correo para avisos
+      if (noticeEmail.trim() !== (user.notify_email || '')) {
+        const { error: mailError } = await supabase.rpc('set_user_notify_email' as never, { p_user_id: user.user_id, p_email: noticeEmail } as never);
+        if (mailError) throw mailError;
+        qc.invalidateQueries({ queryKey: ['profiles'] });
+      }
 
       // Update role if changed
       if (data.role !== user.role) {
@@ -207,9 +219,9 @@ export function UserFormDialog({ open, onOpenChange, user }: UserFormDialogProps
               />
 
               <div className="space-y-2">
-                <FormLabel>Correo</FormLabel>
-                <Input value={user.email?.endsWith('@usuarios.fesa-gestion.cl') ? 'Sin correo' : user.email} disabled className="bg-muted" />
-                <p className="text-xs text-muted-foreground">El correo no se puede modificar</p>
+                <FormLabel>Correo para avisos</FormLabel>
+                <Input type="email" inputMode="email" autoCapitalize="none" placeholder="nombre@correo.cl" value={noticeEmail} onChange={(e) => setNoticeEmail(e.target.value)} />
+                <p className="text-xs text-muted-foreground">Aquí le llegan los avisos de la plataforma. Cada persona también puede cambiarlo en "Mis avisos".</p>
               </div>
 
               <FormField
