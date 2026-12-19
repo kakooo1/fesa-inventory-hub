@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Plus, PackageOpen, FileText, Wrench } from 'lucide-react';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { PageHeader } from '@/components/ui/page-header';
@@ -29,6 +30,19 @@ export default function MaterialRequests() {
   const [selectedRequest, setSelectedRequest] = useState<MaterialRequestWithItems | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
   const [activeTab, setActiveTab] = useState('pendientes');
+
+  // El menú de la izquierda ("Pedir materiales" / "Pedir herramientas") abre el formulario directo
+  const [searchParams, setSearchParams] = useSearchParams();
+  const nuevo = searchParams.get('nuevo');
+  const canCreate = userProfile?.role === 'technician' || userProfile?.role === 'supervisor';
+  useEffect(() => {
+    if (!nuevo) return;
+    if (canCreate && (nuevo === 'material' || nuevo === 'herramienta')) {
+      setFormMode(nuevo === 'herramienta' ? 'tool' : 'material');
+      setFormOpen(true);
+    }
+    setSearchParams({}, { replace: true });
+  }, [nuevo, canCreate, setSearchParams]);
 
   const approveMutation = useApproveMaterialRequest();
   const rejectMutation = useRejectMaterialRequest();
