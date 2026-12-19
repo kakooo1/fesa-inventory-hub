@@ -16,21 +16,15 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
+import { MaterialPicker } from '@/components/requests/MaterialPicker';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { useInventoryItems, useCreateLoan } from '@/hooks/useDatabase';
 import { addDays, format } from 'date-fns';
 
 const formSchema = z.object({
-  item_id: z.string().min(1, 'Selecciona un artículo'),
+  item_id: z.string().min(1, 'Selecciona una herramienta'),
   quantity: z.coerce.number().min(1, 'La cantidad debe ser al menos 1'),
   borrowed_by: z.string().min(1, 'El nombre es requerido').max(100),
   expected_return: z.string().min(1, 'La fecha de devolución es requerida'),
@@ -48,7 +42,8 @@ export function LoanFormDialog({ open, onOpenChange }: LoanFormDialogProps) {
   const { data: items = [] } = useInventoryItems();
   const createLoan = useCreateLoan();
 
-  const availableItems = items.filter(i => i.available_quantity > 0);
+  // Solo herramientas y cosas que se devuelven (los materiales que se consumen van por Solicitudes)
+  const availableItems = items.filter(i => i.available_quantity > 0 && (i.category === 'tool' || i.returnable));
 
   const form = useForm<FormData>({
     resolver: zodResolver(formSchema),
@@ -106,21 +101,8 @@ export function LoanFormDialog({ open, onOpenChange }: LoanFormDialogProps) {
               name="item_id"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Artículo</FormLabel>
-                  <Select onValueChange={field.onChange} value={field.value}>
-                    <FormControl>
-                      <SelectTrigger>
-                        <SelectValue placeholder="Selecciona un artículo" />
-                      </SelectTrigger>
-                    </FormControl>
-                    <SelectContent>
-                      {availableItems.map((item) => (
-                        <SelectItem key={item.id} value={item.id}>
-                          {item.name} ({item.available_quantity} disponibles)
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <FormLabel>Herramienta</FormLabel>
+                  <MaterialPicker items={availableItems} value={field.value} onChange={field.onChange} placeholder="Buscar herramienta…" />
                   <FormMessage />
                 </FormItem>
               )}
