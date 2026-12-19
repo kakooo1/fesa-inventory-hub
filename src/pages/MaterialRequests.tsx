@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Plus, PackageOpen, FileText } from 'lucide-react';
+import { Plus, PackageOpen, FileText, Wrench } from 'lucide-react';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { PageHeader } from '@/components/ui/page-header';
 import { Button } from '@/components/ui/button';
@@ -25,6 +25,7 @@ export default function MaterialRequests() {
   const { userProfile } = useAuth();
   const { playNotificationSound } = useGlobalNotificationSound();
   const [formOpen, setFormOpen] = useState(false);
+  const [formMode, setFormMode] = useState<'material' | 'tool'>('material');
   const [selectedRequest, setSelectedRequest] = useState<MaterialRequestWithItems | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
   const [activeTab, setActiveTab] = useState('pendientes');
@@ -64,10 +65,16 @@ export default function MaterialRequests() {
           title="Mis Solicitudes de Materiales"
           description="Crea y gestiona tus solicitudes de materiales"
           actions={
-            <Button onClick={() => setFormOpen(true)} className="gap-2">
-              <Plus className="h-4 w-4" />
-              Nueva Solicitud
-            </Button>
+            <div className="flex flex-col sm:flex-row gap-2">
+              <Button variant="outline" onClick={() => { setFormMode('tool'); setFormOpen(true); }} className="gap-2">
+                <Wrench className="h-4 w-4" />
+                Pedir herramientas
+              </Button>
+              <Button onClick={() => { setFormMode('material'); setFormOpen(true); }} className="gap-2">
+                <Plus className="h-4 w-4" />
+                Pedir materiales
+              </Button>
+            </div>
           }
         />
 
@@ -150,6 +157,7 @@ export default function MaterialRequests() {
           onOpenChange={setFormOpen}
           requesterId={userProfile.user_id}
           onSuccess={() => setActiveTab('pendientes')}
+          mode={formMode}
         />
 
         <RequestDetailDialog
@@ -176,10 +184,16 @@ export default function MaterialRequests() {
           title="Mis Solicitudes de Materiales"
           description="Crea y gestiona tus solicitudes de materiales"
           actions={
-            <Button onClick={() => setFormOpen(true)} className="gap-2">
-              <Plus className="h-4 w-4" />
-              Nueva Solicitud
-            </Button>
+            <div className="flex flex-col sm:flex-row gap-2">
+              <Button variant="outline" onClick={() => { setFormMode('tool'); setFormOpen(true); }} className="gap-2">
+                <Wrench className="h-4 w-4" />
+                Pedir herramientas
+              </Button>
+              <Button onClick={() => { setFormMode('material'); setFormOpen(true); }} className="gap-2">
+                <Plus className="h-4 w-4" />
+                Pedir materiales
+              </Button>
+            </div>
           }
         />
 
@@ -262,6 +276,7 @@ export default function MaterialRequests() {
           onOpenChange={setFormOpen}
           requesterId={userProfile.user_id}
           onSuccess={() => setActiveTab('pendientes')}
+          mode={formMode}
         />
 
         <RequestDetailDialog
