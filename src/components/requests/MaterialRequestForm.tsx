@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -18,6 +18,8 @@ interface MaterialRequestFormProps {
   onOpenChange: (open: boolean) => void;
   requesterId: string;
   onSuccess?: () => void;
+  /** 'material': cosas que se consumen. 'tool': herramientas y cosas que se devuelven (préstamo). */
+  mode?: 'material' | 'tool';
 }
 
 export const MaterialRequestForm: React.FC<MaterialRequestFormProps> = ({
@@ -25,6 +27,7 @@ export const MaterialRequestForm: React.FC<MaterialRequestFormProps> = ({
   onOpenChange,
   requesterId,
   onSuccess,
+  mode = 'material',
 }) => {
   const emptyRow = (): RequestItem => ({ material_id: '', quantity_requested: 1 });
   const [items, setItems] = useState<RequestItem[]>([emptyRow()]);
@@ -36,13 +39,17 @@ export const MaterialRequestForm: React.FC<MaterialRequestFormProps> = ({
   const [expectedReturn, setExpectedReturn] = useState(plusDaysStr(7));
   const [isLoading, setIsLoading] = useState(false);
   
-  const { data: materials = [] } = useInventoryItems();
+  const { data: allItems = [] } = useInventoryItems();
+  const isTool = mode === 'tool';
+  const materials = allItems.filter(m => (m.category === 'tool' || m.returnable) === isTool);
   const createRequest = useCreateMaterialRequest();
 
-  const hasReturnable = items.some(it => {
-    const m = materials.find(x => x.id === it.material_id);
-    return !!m && (m.returnable || m.category === 'tool');
-  });
+  const hasReturnable = isTool;
+
+  useEffect(() => {
+    if (open) { setItems([emptyRow()]); setNotes(''); setTaskNumber(''); setNeededBy(todayStr()); setExpectedReturn(plusDaysStr(7)); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, mode]);
 
   const addItem = () => {
     setItems([...items, { material_id: '', quantity_requested: 1 }]);
@@ -111,14 +118,14 @@ export const MaterialRequestForm: React.FC<MaterialRequestFormProps> = ({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Nueva Solicitud de Materiales</DialogTitle>
+          <DialogTitle>{isTool ? 'Pedir herramientas en préstamo' : 'Pedir materiales'}</DialogTitle>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           {/* Items List */}
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <label className="block text-sm font-medium">Qué necesitas</label>
+              <label className="block text-sm font-medium">{isTool ? 'Herramientas que necesitas' : 'Materiales que necesitas'}</label>
               <Button
                 type="button"
                 variant="outline"
@@ -127,13 +134,13 @@ export const MaterialRequestForm: React.FC<MaterialRequestFormProps> = ({
                 className="gap-1"
               >
                 <Plus className="h-4 w-4" />
-                Agregar Material
+                {isTool ? 'Agregar herramienta' : 'Agregar material'}
               </Button>
             </div>
 
             {items.length === 0 ? (
               <div className="p-4 text-center text-sm text-muted-foreground bg-muted/30 rounded-lg">
-                No hay materiales agregados. Haz clic en "Agregar Material" para comenzar.
+                Pulsa “{isTool ? 'Agregar herramienta' : 'Agregar material'}” para comenzar.
               </div>
             ) : (
               <div className="space-y-2">
@@ -145,6 +152,7 @@ export const MaterialRequestForm: React.FC<MaterialRequestFormProps> = ({
                         value={item.material_id}
                         onChange={(id) => updateItem(index, { material_id: id })}
                         takenIds={items.map(i => i.material_id).filter(Boolean)}
+                        placeholder={isTool ? 'Buscar herramienta…' : 'Buscar material…'}
                       />
                     </div>
                     <div className="w-24">
@@ -208,7 +216,7 @@ export const MaterialRequestForm: React.FC<MaterialRequestFormProps> = ({
                   min={neededBy || todayStr()}
                   onChange={(e) => setExpectedReturn(e.target.value)}
                 />
-                <p className="text-xs text-muted-foreground mt-1">Pediste algo que se devuelve (herramienta): indica cuándo lo devuelves.</p>
+                <p className="text-xs text-muted-foreground mt-1">Las herramientas se prestan: indica cuándo las devuelves.</p>
               </div>
             )}
           </div>

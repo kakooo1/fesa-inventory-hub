@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import {
-  Plus, Clock, PackageCheck, CalendarDays, CheckCircle2, XCircle, AlertTriangle, Undo2, ArrowRight, ClipboardList, CalendarCheck, ThumbsUp, Fuel,
+  Plus, Clock, PackageCheck, CalendarDays, CheckCircle2, XCircle, AlertTriangle, Undo2, ArrowRight, ClipboardList, CalendarCheck, ThumbsUp, Fuel, Wrench,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -83,6 +83,7 @@ export function MyRequestsPanel() {
   const { data: requests = [], isLoading } = useMaterialRequests(undefined, userProfile?.user_id);
   const { data: loans = [] } = useLoans();
   const [formOpen, setFormOpen] = useState(false);
+  const [formMode, setFormMode] = useState<'material' | 'tool'>('material');
 
   const cards = useMemo(() => {
     const monthAgo = Date.now() - 30 * 86400000;
@@ -119,7 +120,11 @@ export function MyRequestsPanel() {
           <Button asChild variant="outline" size="lg" className="h-12 text-base gap-2">
             <Link to="/fuel-request"><Fuel className="h-5 w-5" /> Pedir petróleo</Link>
           </Button>
-          <Button onClick={() => setFormOpen(true)} size="lg" className="h-12 text-base gap-2">
+          <Button onClick={() => { setFormMode('tool'); setFormOpen(true); }} variant="outline" size="lg" className="h-12 text-base gap-2">
+            <Wrench className="h-5 w-5" />
+            Pedir herramientas
+          </Button>
+          <Button onClick={() => { setFormMode('material'); setFormOpen(true); }} size="lg" className="h-12 text-base gap-2">
             <Plus className="h-5 w-5" />
             Pedir materiales
           </Button>
@@ -132,7 +137,7 @@ export function MyRequestsPanel() {
         <div className="rounded-xl border-2 border-dashed p-8 text-center">
           <ClipboardList className="h-10 w-10 mx-auto text-muted-foreground mb-2" />
           <p className="text-lg font-medium">No tienes solicitudes en curso</p>
-          <p className="text-muted-foreground">Cuando necesites algo, pulsa “Pedir materiales”.</p>
+          <p className="text-muted-foreground">Cuando necesites algo, pulsa “Pedir materiales” o “Pedir herramientas”.</p>
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -183,7 +188,7 @@ export function MyRequestsPanel() {
         </Link>
       </div>
 
-      <MaterialRequestForm open={formOpen} onOpenChange={setFormOpen} requesterId={userProfile.user_id} />
+      <MaterialRequestForm open={formOpen} onOpenChange={setFormOpen} requesterId={userProfile.user_id} mode={formMode} />
     </section>
   );
 }
