@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { Session, User } from '@supabase/supabase-js';
 import { supabase } from '@/integrations/supabase/client';
+import { detachPush, syncPushForUser } from '@/lib/push';
 
 interface AuthContextType {
   session: Session | null;
@@ -71,6 +72,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           // Defer profile fetch to avoid deadlock
           setTimeout(() => {
             fetchUserProfile(session.user.id);
+            if (event === 'SIGNED_IN') syncPushForUser();
           }, 0);
         } else {
           setUserProfile(null);
@@ -131,6 +133,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const signOut = async () => {
+    await detachPush();
     await supabase.auth.signOut();
     setSession(null);
     setUser(null);
