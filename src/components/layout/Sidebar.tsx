@@ -20,11 +20,13 @@ import {
   CalendarDays,
   Fuel,
   PackagePlus,
-  Hammer
+  Hammer,
+  BellRing
 } from 'lucide-react';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { useState } from 'react';
 import { ChangeMyPasswordDialog } from '@/components/users/PasswordDialogs';
+import { AlertSettingsDialog } from './AlertSettingsDialog';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
 import fesaLogo from '@/assets/fesa-logo.png';
@@ -64,6 +66,7 @@ function NavContent({ collapsed, onNavigate }: NavContentProps) {
   const location = useLocation();
   const { userProfile, signOut } = useAuth();
   const [pwOpen, setPwOpen] = useState(false);
+  const [alertsOpen, setAlertsOpen] = useState(false);
 
   const filteredNav = navigation.filter(item => {
     if (item.adminOnly && userProfile?.role !== 'admin') return false;
@@ -134,6 +137,18 @@ function NavContent({ collapsed, onNavigate }: NavContentProps) {
             </div>
           )}
           <button
+            onClick={() => setAlertsOpen(true)}
+            title={collapsed ? 'Mis avisos' : undefined}
+            className={cn(
+              "flex items-center gap-3 px-4 py-2 rounded-lg transition-colors w-full mb-1",
+              "hover:bg-sidebar-accent text-sidebar-foreground/70 hover:text-sidebar-foreground",
+              collapsed && "justify-center"
+            )}
+          >
+            <BellRing className="h-5 w-5" />
+            {!collapsed && <span className="text-sm">Mis avisos (correo y celular)</span>}
+          </button>
+          <button
             onClick={() => setPwOpen(true)}
             title={collapsed ? 'Cambiar mi clave' : undefined}
             className={cn(
@@ -157,6 +172,7 @@ function NavContent({ collapsed, onNavigate }: NavContentProps) {
             {!collapsed && <span className="text-sm">Cerrar sesión</span>}
           </button>
           <ChangeMyPasswordDialog open={pwOpen} onOpenChange={setPwOpen} />
+          <AlertSettingsDialog open={alertsOpen} onOpenChange={setAlertsOpen} />
         </div>
       )}
     </>
