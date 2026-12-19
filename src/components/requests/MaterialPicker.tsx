@@ -31,16 +31,19 @@ interface MaterialPickerProps {
   onChange: (id: string) => void;
   /** Ids ya elegidos en otras filas: se muestran marcados para no repetirlos. */
   takenIds?: string[];
+  placeholder?: string;
 }
 
 /** Selector con buscador: se escribe parte del nombre y aparecen las coincidencias. */
-export function MaterialPicker({ items, value, onChange, takenIds = [] }: MaterialPickerProps) {
+export function MaterialPicker({ items, value, onChange, takenIds = [], placeholder = 'Buscar material…' }: MaterialPickerProps) {
   const [open, setOpen] = useState(false);
+  const [cat, setCat] = useState<'all' | InventoryItem['category']>('all');
   const selected = items.find(i => i.id === value);
 
-  const groups = CATEGORY_ORDER
-    .map(cat => ({ cat, list: items.filter(i => i.category === cat) }))
-    .filter(g => g.list.length > 0);
+  const present = CATEGORY_ORDER.filter(c => items.some(i => i.category === c));
+  const groups = present
+    .filter(c => cat === 'all' || c === cat)
+    .map(c => ({ cat: c, list: items.filter(i => i.category === c) }));
 
   return (
     <Popover open={open} onOpenChange={setOpen} modal>
@@ -57,7 +60,7 @@ export function MaterialPicker({ items, value, onChange, takenIds = [] }: Materi
         >
           <span className="flex items-center gap-2 truncate">
             {!selected && <Search className="h-4 w-4 shrink-0" />}
-            <span className="truncate">{selected ? selected.name : 'Buscar material…'}</span>
+            <span className="truncate">{selected ? selected.name : placeholder}</span>
           </span>
           <ChevronsUpDown className="h-4 w-4 shrink-0 opacity-50" />
         </button>
@@ -67,8 +70,25 @@ export function MaterialPicker({ items, value, onChange, takenIds = [] }: Materi
           filter={(itemValue, search) => (plain(itemValue).includes(plain(search)) ? 1 : 0)}
         >
           <CommandInput placeholder="Escribe para buscar (ej: guante, taladro)…" className="h-11 text-base" />
+          {present.length > 1 && (
+            <div className="flex flex-wrap gap-1.5 border-b px-2 py-2">
+              {(['all', ...present] as const).map(c => (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => setCat(c)}
+                  className={cn(
+                    'rounded-full border px-2.5 py-1 text-xs font-medium transition-colors',
+                    cat === c ? 'bg-primary text-primary-foreground border-primary' : 'bg-background hover:bg-muted'
+                  )}
+                >
+                  {c === 'all' ? `Todos (${items.length})` : `${CATEGORY_LABELS[c]} (${items.filter(i => i.category === c).length})`}
+                </button>
+              ))}
+            </div>
+          )}
           <CommandList className="max-h-72">
-            <CommandEmpty>No se encontró ningún material con ese nombre.</CommandEmpty>
+            <CommandEmpty>No se encontró nada con ese nombre{cat !== 'all' ? ` en ${CATEGORY_LABELS[cat]}` : ''}.</CommandEmpty>
             {groups.map(({ cat, list }) => (
               <CommandGroup key={cat} heading={CATEGORY_LABELS[cat]}>
                 {list.map(item => {

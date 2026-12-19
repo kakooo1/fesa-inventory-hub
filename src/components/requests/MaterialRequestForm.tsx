@@ -39,6 +39,11 @@ export const MaterialRequestForm: React.FC<MaterialRequestFormProps> = ({
   const { data: materials = [] } = useInventoryItems();
   const createRequest = useCreateMaterialRequest();
 
+  const hasReturnable = items.some(it => {
+    const m = materials.find(x => x.id === it.material_id);
+    return !!m && (m.returnable || m.category === 'tool');
+  });
+
   const addItem = () => {
     setItems([...items, { material_id: '', quantity_requested: 1 }]);
   };
@@ -67,7 +72,11 @@ export const MaterialRequestForm: React.FC<MaterialRequestFormProps> = ({
       return;
     }
 
-    if (expectedReturn && neededBy && expectedReturn < neededBy) {
+    if (hasReturnable && !expectedReturn) {
+      alert('Indica hasta cuándo necesitas la herramienta (fecha de devolución)');
+      return;
+    }
+    if (hasReturnable && expectedReturn && neededBy && expectedReturn < neededBy) {
       alert('La fecha de devolución no puede ser anterior a la fecha en que lo necesitas');
       return;
     }
@@ -79,7 +88,7 @@ export const MaterialRequestForm: React.FC<MaterialRequestFormProps> = ({
         items: chosen,
         notes: notes.trim() || undefined,
         needed_by: neededBy || null,
-        expected_return: expectedReturn || null,
+        expected_return: hasReturnable ? expectedReturn || null : null,
         task_number: taskNumber.trim() || null,
       });
       
@@ -109,7 +118,7 @@ export const MaterialRequestForm: React.FC<MaterialRequestFormProps> = ({
           {/* Items List */}
           <div className="space-y-3">
             <div className="flex items-center justify-between">
-              <label className="block text-sm font-medium">Materiales Solicitados</label>
+              <label className="block text-sm font-medium">Qué necesitas</label>
               <Button
                 type="button"
                 variant="outline"
@@ -190,16 +199,18 @@ export const MaterialRequestForm: React.FC<MaterialRequestFormProps> = ({
                 onChange={(e) => setNeededBy(e.target.value)}
               />
             </div>
-            <div>
-              <label className="block text-sm font-medium mb-2">Fecha de devolución</label>
-              <Input
-                type="date"
-                value={expectedReturn}
-                min={neededBy || todayStr()}
-                onChange={(e) => setExpectedReturn(e.target.value)}
-              />
-              <p className="text-xs text-muted-foreground mt-1">Solo aplica a herramientas y materiales que se devuelven.</p>
-            </div>
+            {hasReturnable && (
+              <div>
+                <label className="block text-sm font-medium mb-2">Fecha de devolución <span className="text-red-600">*</span></label>
+                <Input
+                  type="date"
+                  value={expectedReturn}
+                  min={neededBy || todayStr()}
+                  onChange={(e) => setExpectedReturn(e.target.value)}
+                />
+                <p className="text-xs text-muted-foreground mt-1">Pediste algo que se devuelve (herramienta): indica cuándo lo devuelves.</p>
+              </div>
+            )}
           </div>
 
           {/* Notes */}
