@@ -13,6 +13,8 @@ interface ParsedRow {
   name: string;
   quantity: number;
   subcategory: string;
+  /** Datos de Relbase que aquí no se manejan (código, ubicación, tipo, costos…) */
+  relbase?: Record<string, string | number>;
 }
 
 interface Group {
@@ -63,6 +65,14 @@ async function parseRelbase(file: File): Promise<ParsedRow[]> {
   if (iQty < 0) iQty = header.findIndex(h => h.startsWith('STOCK') || h === 'CANTIDAD');
   if (iQty < 0) throw new Error('No encontré la columna "Stock disponible".');
 
+  // Columnas de Relbase que se guardan tal cual para poder armar planillas que Relbase entienda.
+  const KEEP = new Set(['UBICACION', 'TIPO', 'CODIGO', 'ESTADO', 'CODIGO BARRA', 'COSTO PROMEDIO', 'PRECIO NETO', 'ULTIMO COSTO PROMEDIO']);
+  const rawHeader = grid[headerIdx] as unknown[];
+  const keepCols = header
+    .map((h, i) => ({ h, i }))
+    .filter(c => KEEP.has(c.h) && typeof rawHeader[c.i] === 'string')
+    .map(c => ({ key: String(rawHeader[c.i]).trim(), i: c.i }));
+
   const out: ParsedRow[] = [];
   for (const r of grid.slice(headerIdx + 1)) {
     if (!Array.isArray(r)) continue;
@@ -70,8 +80,14 @@ async function parseRelbase(file: File): Promise<ParsedRow[]> {
     if (!name) continue;
     const raw = r[iQty];
     const q = typeof raw === 'number' ? raw : parseFloat(String(raw ?? '0').replace(/\./g, '').replace(',', '.'));
+    const relbase: Record<string, string | number> = {};
+    for (const c of keepCols) {
+      const v = r[c.i];
+      if (v != null && String(v).trim() !== '') relbase[c.key] = typeof v === 'number' ? v : String(v);
+    }
     out.push({
       name,
+      relbase: Object.keys(relbase).length ? relbase : undefined,
       quantity: Math.max(0, Math.round((isNaN(q) ? 0 : q) * 1000) / 1000),
       subcategory: iCat >= 0 && r[iCat] != null ? String(r[iCat]).trim() : '',
     });
