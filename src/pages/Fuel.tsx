@@ -18,6 +18,7 @@ import { useVehicles, type Vehicle } from '@/hooks/useDatabase';
 import {
   efficiencyTo, fmtL, fuelDelta, loadEfficiency, TANK_CAPACITY, tankLevel, useDeleteFuel, useSetTankLevel, useFuelMovements, useRegisterFuel, vehicleStats,
   useFuelRequests, useDeliverFuelRequest, useRejectFuelRequest, FUEL_REQUEST_STATUS,
+  useFuelRestocks, useRequestRestock, useDecideRestock, RESTOCK_STATUS,
   type FuelMovement, type FuelRequest,
 } from '@/hooks/useFuel';
 import { Badge } from '@/components/ui/badge';
@@ -228,6 +229,39 @@ function DeliverDialog({ req, onClose, tank }: { req: FuelRequest | null; onClos
   );
 }
 
+function RestockDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
+  const req = useRequestRestock();
+  const [liters, setLiters] = useState('');
+  const [note, setNote] = useState('');
+  useEffect(() => { if (open) { setLiters(''); setNote(''); } }, [open]);
+  const n = parseFloat(liters.replace(',', '.'));
+  const ok = !isNaN(n) && n > 0;
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Pedir petróleo al administrador</DialogTitle>
+          <DialogDescription>El administrador recibe el aviso y aprueba o rechaza la compra.</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4">
+          <div className="space-y-1.5">
+            <Label className="text-base">¿Cuántos litros se necesitan?</Label>
+            <Input inputMode="decimal" className="h-12 text-lg" placeholder="Ej: 1000" value={liters} onChange={e => setLiters(e.target.value)} />
+          </div>
+          <div className="space-y-1.5">
+            <Label>Comentario (opcional)</Label>
+            <Input className="h-11" placeholder="Ej: el estanque está bajo 150 L" value={note} onChange={e => setNote(e.target.value)} />
+          </div>
+          <Button className="w-full h-12 text-base" disabled={!ok || req.isPending}
+            onClick={() => req.mutate({ liters: n, note }, { onSuccess: () => onOpenChange(false) })}>
+            {req.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Enviar pedido'}
+          </Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function NivelDialog({ open, onOpenChange, tank }: { open: boolean; onOpenChange: (o: boolean) => void; tank: number }) {
   const set = useSetTankLevel();
   const [level, setLevel] = useState('');
@@ -280,6 +314,7 @@ export default function FuelPage() {
   const role = userProfile?.role;
   const canIngreso = (role === 'admin' || role === 'secretaria') || role === 'bodeguero';
   const isAdmin = (role === 'admin' || role === 'secretaria');
+  const isBoss = role === 'admin';
 
   const { data: moves = [], isLoading } = useFuelMovements();
   const { data: vehicles = [] } = useVehicles();
@@ -287,6 +322,10 @@ export default function FuelPage() {
   const { data: fuelRequests = [] } = useFuelRequests();
   const reject = useRejectFuelRequest();
   const pendingReqs = fuelRequests.filter(r => r.status === 'pending');
+  const { data: restocks = [] } = useFuelRestocks();
+  const decide = useDecideRestock();
+  const pendingRestocks = restocks.filter(r => r.status === 'pending');
+  const [restockOpen, setRestockOpen] = useState(false);
   const [delivering, setDelivering] = useState<FuelRequest | null>(null);
 
   const [ingresoOpen, setIngresoOpen] = useState(false);
@@ -371,6 +410,9 @@ export default function FuelPage() {
             <TabsTrigger value="pedidos">
               Pedidos {pendingReqs.length > 0 && <span className="ml-1.5 rounded-full bg-amber-500 text-white text-xs px-1.5">{pendingReqs.length}</span>}
             </TabsTrigger>
+            <TabsTrigger value="compras">
+              Compra de petróleo {pendingRestocks.length > 0 && <span className="ml-1.5 rounded-full bg-amber-500 text-white text-xs px-1.5">{pendingRestocks.length}</span>}
+            </TabsTrigger>
             <TabsTrigger value="rendimiento">Rendimiento por vehículo</TabsTrigger>
             <TabsTrigger value="movimientos">Movimientos</TabsTrigger>
           </TabsList>
@@ -434,6 +476,48 @@ export default function FuelPage() {
                     ))}
                   </tbody>
                 </table>
+              </div>
+            )}
+          </TabsContent>
+
+          <TabsContent value="compras">
+            <div className="flex items-center justify-between gap-3 mb-4 flex-wrap">
+              <p className="text-sm text-muted-foreground">Bodega pide petróleo y el administrador aprueba la compra.</p>
+              {(role === 'bodeguero' || isBoss) && (
+                <Button className="h-11 gap-2" onClick={() => setRestockOpen(true)}><Plus className="h-4 w-4" /> Pedir petróleo</Button>
+              )}
+            </div>
+            {restocks.length === 0 ? (
+              <div className="rounded-xl border-2 border-dashed p-8 text-center">
+                <p className="text-lg font-medium">Aún no hay pedidos de compra</p>
+              </div>
+            ) : (
+              <div className="grid gap-3">
+                {restocks.slice(0, 50).map(r => (
+                  <div key={r.id} className={cn('rounded-xl border p-4 flex flex-col sm:flex-row sm:items-center gap-3', r.status === 'pending' && 'border-2 border-amber-300 bg-amber-50/50')}>
+                    <div className="flex-1">
+                      <p className="font-bold text-lg">{fmtL(r.liters)} L <span className="text-sm font-normal text-muted-foreground">· pedido N° {r.folio}</span></p>
+                      <p className="text-sm">Pide <strong>{r.requested_by_name || 'Bodega'}</strong> · {format(new Date(r.created_at), "dd/MM/yyyy 'a las' HH:mm", { locale: es })}</p>
+                      {r.note && <p className="text-xs text-muted-foreground">{r.note}</p>}
+                      {r.status !== 'pending' && (
+                        <p className="text-xs text-muted-foreground mt-1">
+                          {r.decided_by_name ? `por ${r.decided_by_name}` : ''}{r.decided_at ? ` el ${format(new Date(r.decided_at), 'dd/MM/yyyy', { locale: es })}` : ''}{r.decision_note ? ` · ${r.decision_note}` : ''}
+                        </p>
+                      )}
+                    </div>
+                    {r.status === 'pending' && isBoss ? (
+                      <div className="flex gap-2">
+                        <Button variant="outline" className="h-11" disabled={decide.isPending}
+                          onClick={() => { const why = prompt('¿Por qué se rechaza? (opcional)'); if (why !== null) decide.mutate({ id: r.id, approve: false, note: why }); }}>
+                          Rechazar
+                        </Button>
+                        <Button className="h-11" disabled={decide.isPending} onClick={() => decide.mutate({ id: r.id, approve: true })}>Aprobar</Button>
+                      </div>
+                    ) : (
+                      <Badge className={RESTOCK_STATUS[r.status].cls}>{RESTOCK_STATUS[r.status].label}</Badge>
+                    )}
+                  </div>
+                ))}
               </div>
             )}
           </TabsContent>
@@ -558,6 +642,7 @@ export default function FuelPage() {
 
       <IngresoDialog open={ingresoOpen} onOpenChange={setIngresoOpen} tank={tank} />
       <NivelDialog open={nivelOpen} onOpenChange={setNivelOpen} tank={tank} />
+      <RestockDialog open={restockOpen} onOpenChange={setRestockOpen} />
       <DeliverDialog req={delivering} onClose={() => setDelivering(null)} tank={tank} />
       <CargaDialog open={cargaOpen} onOpenChange={setCargaOpen} vehicles={vehicles} moves={moves} tank={tank} />
     </MainLayout>

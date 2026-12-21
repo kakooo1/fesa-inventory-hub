@@ -11,6 +11,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
 import { ImportResults } from '@/components/inventory/ImportResults';
 import { RelbaseImport } from '@/components/inventory/RelbaseImport';
+import { RelbaseExport } from '@/components/inventory/RelbaseExport';
 import { toast } from 'sonner';
 
 export default function ImportData() {
@@ -386,6 +387,7 @@ export default function ImportData() {
       />
 
       <RelbaseImport />
+      <RelbaseExport />
 
       <Tabs defaultValue="material" className="space-y-4" onValueChange={handleTabChange} value={importType}>
         <TabsList>
