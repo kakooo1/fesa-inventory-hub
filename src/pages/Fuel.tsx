@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { Droplet, Fuel as FuelIcon, Gauge, Loader2, Plus, Trash2, Truck } from 'lucide-react';
@@ -332,7 +333,8 @@ export default function FuelPage() {
   const [nivelOpen, setNivelOpen] = useState(false);
   const [cargaOpen, setCargaOpen] = useState(false);
   const [filterVehicle, setFilterVehicle] = useState('all');
-  const [tab, setTab] = useState('pedidos');
+  const [searchParams] = useSearchParams();
+  const [tab, setTab] = useState(searchParams.get('tab') === 'compras' ? 'compras' : 'pedidos');
 
   const tank = useMemo(() => tankLevel(moves), [moves]);
   const monthKey = new Date().toISOString().slice(0, 7);

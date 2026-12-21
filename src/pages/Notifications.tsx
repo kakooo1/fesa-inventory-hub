@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { notificationPath, type NotificationLike } from '@/lib/notificationLink';
 import { Bell, Trash2, AlertCircle, Volume2, VolumeX } from 'lucide-react';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { PageHeader } from '@/components/ui/page-header';
@@ -13,8 +15,9 @@ import { es } from 'date-fns/locale';
 
 export default function Notifications() {
   const { userProfile } = useAuth();
-  const { data: userNotifications = [], isLoading } = useGetNotifications(userProfile?.role);
+  const { data: userNotifications = [], isLoading } = useGetNotifications(userProfile?.role, userProfile?.user_id);
   const markAsRead = useMarkNotificationAsRead();
+  const navigate = useNavigate();
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
   const [soundEnabled, setSoundEnabled] = useState(true);
 
@@ -150,7 +153,13 @@ export default function Notifications() {
           statusFilteredNotifications.map((notification) => (
             <div
               key={notification.id}
-              className={`p-4 rounded-lg border transition-colors ${
+              onClick={() => {
+                const to = notificationPath(notification as unknown as NotificationLike, userProfile.role);
+                if (!to) return;
+                if (!notification.read_at) handleMarkAsRead(notification.id);
+                navigate(to);
+              }}
+              className={`p-4 rounded-lg border transition-colors ${notificationPath(notification as unknown as NotificationLike, userProfile.role) ? 'cursor-pointer hover:shadow-sm ' : ''}${
                 notification.read_at
                   ? 'bg-gray-50/50 border-gray-200'
                   : getNotificationColor(notification.notification_type)
@@ -196,7 +205,7 @@ export default function Notifications() {
                     <Button
                       size="sm"
                       variant="outline"
-                      onClick={() => handleMarkAsRead(notification.id)}
+                      onClick={(e) => { e.stopPropagation(); handleMarkAsRead(notification.id); }}
                       className="text-xs"
                     >
                       Marcar como leída
