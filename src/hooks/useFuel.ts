@@ -281,3 +281,68 @@ export function useRejectFuelRequest() {
     onError: (e: unknown) => toast.error('Error: ' + errMsg(e)),
   });
 }
+
+// ── Pedidos de compra de petróleo (bodega pide, el administrador aprueba) ──
+export interface FuelRestock {
+  id: string;
+  folio: number;
+  liters: number;
+  note: string | null;
+  status: 'pending' | 'approved' | 'rejected';
+  requested_by_name: string | null;
+  created_at: string;
+  decided_by_name: string | null;
+  decided_at: string | null;
+  decision_note: string | null;
+}
+
+export const RESTOCK_STATUS: Record<FuelRestock['status'], { label: string; cls: string }> = {
+  pending: { label: 'Esperando al administrador', cls: 'bg-amber-100 text-amber-900' },
+  approved: { label: 'Aprobado', cls: 'bg-green-100 text-green-800' },
+  rejected: { label: 'Rechazado', cls: 'bg-red-100 text-red-800' },
+};
+
+export function useFuelRestocks() {
+  return useQuery({
+    queryKey: ['fuel-restocks'],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('fuel_restock_requests' as never)
+        .select('*')
+        .order('created_at', { ascending: false });
+      if (error) throw error;
+      return ((data || []) as unknown as FuelRestock[]).map(r => ({ ...r, liters: Number(r.liters) }));
+    },
+    refetchInterval: 60_000,
+  });
+}
+
+export function useRequestRestock() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (p: { liters: number; note?: string }) => {
+      const { error } = await supabase.rpc('request_fuel_restock' as never, { p_liters: p.liters, p_note: p.note ?? null } as never);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['fuel-restocks'] });
+      toast.success('Pedido enviado al administrador');
+    },
+    onError: (e: unknown) => toast.error('No se pudo enviar: ' + errMsg(e)),
+  });
+}
+
+export function useDecideRestock() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (p: { id: string; approve: boolean; note?: string }) => {
+      const { error } = await supabase.rpc('decide_fuel_restock' as never, { p_id: p.id, p_approve: p.approve, p_note: p.note ?? null } as never);
+      if (error) throw error;
+    },
+    onSuccess: (_d, v) => {
+      qc.invalidateQueries({ queryKey: ['fuel-restocks'] });
+      toast.success(v.approve ? 'Pedido aprobado' : 'Pedido rechazado');
+    },
+    onError: (e: unknown) => toast.error('No se pudo guardar: ' + errMsg(e)),
+  });
+}
