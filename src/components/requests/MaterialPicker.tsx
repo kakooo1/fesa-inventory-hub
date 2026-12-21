@@ -53,19 +53,19 @@ export function MaterialPicker({ items, value, onChange, takenIds = [], placehol
           role="combobox"
           aria-expanded={open}
           className={cn(
-            'flex h-11 w-full items-center justify-between gap-2 rounded-md border border-input bg-background px-3 text-left text-base',
+            'flex min-h-11 w-full items-center justify-between gap-2 rounded-md border border-input bg-background px-3 py-1.5 text-left text-base',
             'focus:outline-none focus:ring-2 focus:ring-ring',
             !selected && 'text-muted-foreground'
           )}
         >
-          <span className="flex items-center gap-2 truncate">
+          <span className="flex items-center gap-2 min-w-0">
             {!selected && <Search className="h-4 w-4 shrink-0" />}
-            <span className="truncate">{selected ? selected.name : placeholder}</span>
+            <span className="break-words leading-snug">{selected ? selected.name : placeholder}</span>
           </span>
           <ChevronsUpDown className="h-4 w-4 shrink-0 opacity-50" />
         </button>
       </PopoverTrigger>
-      <PopoverContent className="p-0 w-[--radix-popover-trigger-width] min-w-[280px]" align="start">
+      <PopoverContent className="p-0 w-[--radix-popover-trigger-width] min-w-[300px] max-w-[95vw]" align="start">
         <Command
           filter={(itemValue, search) => (plain(itemValue).includes(plain(search)) ? 1 : 0)}
         >
@@ -103,10 +103,10 @@ export function MaterialPicker({ items, value, onChange, takenIds = [], placehol
                         onChange(item.id);
                         setOpen(false);
                       }}
-                      className="py-2.5"
+                      className="py-2.5 items-start"
                     >
-                      <Check className={cn('mr-2 h-4 w-4 shrink-0', value === item.id ? 'opacity-100' : 'opacity-0')} />
-                      <span className="flex-1 truncate">{item.name}</span>
+                      <Check className={cn('mr-2 mt-0.5 h-4 w-4 shrink-0', value === item.id ? 'opacity-100' : 'opacity-0')} />
+                      <span className="flex-1 min-w-0 break-words leading-snug">{item.name}</span>
                       {(item.returnable || item.category === 'tool') && (
                         <span className="ml-2 shrink-0 rounded-full bg-blue-100 text-blue-800 text-[10px] px-1.5 py-0.5">se devuelve</span>
                       )}
