@@ -14,7 +14,7 @@ interface ParsedRow {
   quantity: number;
   subcategory: string;
   /** Datos de Relbase que aquí no se manejan (código, ubicación, tipo, costos…) */
-  relbase?: Record<string, string | number>;
+  relbase?: Record<string, string | number | Record<string, number>>;
 }
 
 interface Group {
@@ -73,6 +73,12 @@ async function parseRelbase(file: File): Promise<ParsedRow[]> {
     .filter(c => KEEP.has(c.h) && typeof rawHeader[c.i] === 'string')
     .map(c => ({ key: String(rawHeader[c.i]).trim(), i: c.i }));
 
+  const iCosto = header.indexOf('COSTO PROMEDIO');
+  const bodegaCols = iCosto > iQty
+    ? header.map((h, i) => ({ h, i })).filter(c => c.i > iQty && c.i < iCosto && typeof rawHeader[c.i] === 'string')
+        .map(c => ({ key: String(rawHeader[c.i]), i: c.i }))
+    : [];
+
   const out: ParsedRow[] = [];
   for (const r of grid.slice(headerIdx + 1)) {
     if (!Array.isArray(r)) continue;
@@ -80,11 +86,18 @@ async function parseRelbase(file: File): Promise<ParsedRow[]> {
     if (!name) continue;
     const raw = r[iQty];
     const q = typeof raw === 'number' ? raw : parseFloat(String(raw ?? '0').replace(/\./g, '').replace(',', '.'));
-    const relbase: Record<string, string | number> = {};
+    const relbase: Record<string, string | number | Record<string, number>> = {};
     for (const c of keepCols) {
       const v = r[c.i];
       if (v != null && String(v).trim() !== '') relbase[c.key] = typeof v === 'number' ? v : String(v);
     }
+    // Stock por bodega (una columna por bodega entre "Stock disponible" y "Costo promedio")
+    const bodegas: Record<string, number> = {};
+    for (const b of bodegaCols) {
+      const v = r[b.i];
+      if (typeof v === 'number' && v !== 0) bodegas[b.key] = v;
+    }
+    if (Object.keys(bodegas).length) relbase['Bodegas'] = bodegas;
     out.push({
       name,
       relbase: Object.keys(relbase).length ? relbase : undefined,
