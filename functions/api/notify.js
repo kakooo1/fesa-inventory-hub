@@ -4,6 +4,19 @@ import { supa, deliver } from './_lib.js';
 
 const json = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: { 'Content-Type': 'application/json' } });
 
+// Misma regla que usa la página al tocar un aviso (src/lib/notificationLink.ts)
+function destFor(n, role) {
+  const staff = role === 'admin' || role === 'secretaria' || role === 'bodeguero';
+  if (n.material_request_id || n.notification_type === 'material_request') return '/material-requests';
+  if (n.leave_request_id || n.notification_type === 'leave') return '/leave';
+  if (n.notification_type === 'fuel') {
+    if (n.fuel_request_id) return staff ? '/fuel' : '/fuel-request';
+    return staff ? '/fuel?tab=compras' : '/notifications';
+  }
+  if (n.vehicle_id || n.notification_type === 'vehicle_report') return '/vehicles';
+  return '/notifications';
+}
+
 export async function onRequestPost(context) {
   const { request, env } = context;
   try {
@@ -28,12 +41,21 @@ export async function onRequestPost(context) {
     }
     userIds = userIds.filter(u => u !== n.created_by); // no se avisa a quien hizo la acción
 
-    const work = deliver(env, userIds, {
+    // Al tocar el aviso se abre la sección que corresponde (depende del rol de cada persona)
+    const roleRows = userIds.length ? await db.get(`user_roles?user_id=in.(${userIds.join(',')})&select=user_id,role`) : [];
+    const roleOf = Object.fromEntries(roleRows.map(r => [r.user_id, r.role]));
+    const groups = new Map();
+    for (const u of userIds) {
+      const url = destFor(n, roleOf[u]);
+      if (!groups.has(url)) groups.set(url, []);
+      groups.get(url).push(u);
+    }
+    const work = Promise.all([...groups.entries()].map(([url, ids]) => deliver(env, ids, {
       title: n.title,
       body: n.description || n.message || '',
-      url: '/notifications',
+      url,
       tag: `n-${n.id}`,
-    });
+    })));
     if (context.waitUntil) context.waitUntil(work.catch(() => {}));
     else await work;
     return json({ ok: true, recipients: userIds.length }, 202);
