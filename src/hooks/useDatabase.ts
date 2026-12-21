@@ -1138,7 +1138,7 @@ export function useCreateNotification() {
   });
 }
 
-export function useGetNotifications(userRole?: string) {
+export function useGetNotifications(userRole?: string, userId?: string) {
   return useQuery({
     queryKey: ['notifications', userRole],
     queryFn: async () => {
@@ -1148,8 +1148,12 @@ export function useGetNotifications(userRole?: string) {
         .order('created_at', { ascending: false });
       
       // Filter by user role if provided
+      // Lo dirigido al rol (la secretaria ve también lo del administrador) y lo dirigido a la persona
       if (userRole) {
-        query = query.eq('recipient_role', userRole);
+        const roles = userRole === 'secretaria' ? ['secretaria', 'admin'] : [userRole];
+        const parts = [`recipient_role.in.(${roles.join(',')})`];
+        if (userId) parts.push(`recipient_id.eq.${userId}`);
+        query = query.or(parts.join(','));
       }
       
       const { data, error } = await query;
