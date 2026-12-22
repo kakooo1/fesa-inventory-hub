@@ -25,6 +25,7 @@ import FuelPage from "./pages/Fuel";
 import FuelRequestPage from "./pages/FuelRequest";
 import UsersPage from "./pages/Users";
 import Login from "./pages/Login";
+import Pantalla from "./pages/Pantalla";
 import NotFound from "./pages/NotFound";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -50,7 +51,7 @@ function ProtectedRoute({ children, allowedRoles }: { children: React.ReactNode;
 
   // Check role if allowedRoles is specified
   if (allowedRoles && userProfile && !allowedRoles.includes(userProfile.role)) {
-    return <Navigate to="/" replace />;
+    return <Navigate to={userProfile.role === 'pantalla' ? '/pantalla' : '/'} replace />;
   }
   
   return <>{children}</>;
@@ -79,7 +80,9 @@ function AppRoutes() {
       <Route 
         path="/" 
         element={
-          user && userProfile?.role === 'supervisor' ? (
+          user && userProfile?.role === 'pantalla' ? (
+            <Navigate to="/pantalla" replace />
+          ) : user && userProfile?.role === 'supervisor' ? (
             <SupervisorDashboard />
           ) : user && userProfile?.role === 'technician' ? (
             <TechnicianDashboard />
@@ -89,6 +92,14 @@ function AppRoutes() {
             </ProtectedRoute>
           )
         } 
+      />
+      <Route
+        path="/pantalla"
+        element={
+          <ProtectedRoute allowedRoles={['pantalla', 'admin', 'secretaria', 'bodeguero', 'supervisor']}>
+            <Pantalla />
+          </ProtectedRoute>
+        }
       />
       <Route 
         path="/materials" 
