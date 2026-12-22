@@ -61,9 +61,9 @@ export default function FuelRequestPage() {
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <Label htmlFor="fr-km">Kilometraje actual (odómetro)</Label>
+            <Label htmlFor="fr-km">{vehicle?.meter_unit === 'hrs' ? 'Horas actuales (horómetro)' : 'Kilometraje actual (odómetro)'}</Label>
             <Input id="fr-km" type="number" inputMode="numeric" min={0} step="any" value={km} onChange={(e) => setKm(e.target.value)} className="h-12 text-lg" placeholder="Ej: 125430" />
-            {vehicle?.current_km ? <p className="text-xs text-muted-foreground mt-1">Último registrado: {fmtL(Number(vehicle.current_km))} km</p> : null}
+            {vehicle?.current_km ? <p className="text-xs text-muted-foreground mt-1">Último registrado: {fmtL(Number(vehicle.current_km))} {vehicle.meter_unit === 'hrs' ? 'horas' : 'km'}</p> : null}
           </div>
           <div>
             <Label htmlFor="fr-l">Litros que necesitas (opcional)</Label>

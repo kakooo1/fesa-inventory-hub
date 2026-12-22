@@ -1,3 +1,4 @@
+import { typeLabel, unitShort } from '@/lib/vehicleKinds';
 import { useState } from 'react';
 import { Plus, Search, Edit2, Trash2, Truck, Settings, Gauge } from 'lucide-react';
 import { MainLayout } from '@/components/layout/MainLayout';
@@ -138,7 +139,7 @@ export default function Vehicles() {
   const columns: Column<Vehicle>[] = [
     { 
       key: 'plate', 
-      header: 'Patente',
+      header: 'Patente / código',
       render: (v) => (
         <span className="font-mono font-bold text-primary">{v.plate}</span>
       )
@@ -149,17 +150,17 @@ export default function Vehicles() {
       render: (v) => (
         <div>
           <p className="font-medium">{v.brand} {v.model}</p>
-          <p className="text-sm text-muted-foreground">Año {v.year}</p>
+          <p className="text-sm text-muted-foreground">{typeLabel(v.vehicle_type)} · Año {v.year}</p>
         </div>
       )
     },
     { 
       key: 'km', 
-      header: 'Kilometraje',
+      header: 'Kilometraje / horas',
       render: (v) => (
         <div className="flex items-center gap-2">
           <Gauge className="h-4 w-4 text-muted-foreground" />
-          <span className="font-medium">{v.current_km.toLocaleString()} km</span>
+          <span className="font-medium">{v.current_km.toLocaleString()} {unitShort(v.meter_unit)}</span>
         </div>
       )
     },

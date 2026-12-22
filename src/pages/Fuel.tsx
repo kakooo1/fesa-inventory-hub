@@ -30,6 +30,9 @@ const nowLocal = () => {
   return d.toISOString().slice(0, 16);
 };
 const num = (s: string) => Number(s.replace(',', '.'));
+const isHrs = (v?: Vehicle) => v?.meter_unit === 'hrs';
+// Autos y camionetas rinden en km por litro; las máquinas (alzahombre, Yale) en litros por hora.
+const effText = (kmPerL: number, v?: Vehicle) => (isHrs(v) ? `${(1 / kmPerL).toFixed(1).replace('.', ',')} L/h` : `${kmPerL.toFixed(1).replace('.', ',')} km/L`);
 const vLabel = (v?: Vehicle) => (v ? `${v.plate}${v.brand || v.model ? ` · ${[v.brand, v.model].filter(Boolean).join(' ')}` : ''}` : '');
 
 /* ---------------- Diálogos ---------------- */
@@ -129,19 +132,19 @@ function CargaDialog({
               <Input id="c-l" type="number" inputMode="decimal" min={0} step="any" value={liters} onChange={(e) => setLiters(e.target.value)} className="h-12 text-lg" />
             </div>
             <div>
-              <Label htmlFor="c-k">Kilometraje (odómetro)</Label>
+              <Label htmlFor="c-k">{isHrs(vehicle) ? 'Horas (horómetro)' : 'Kilometraje (odómetro)'}</Label>
               <Input id="c-k" type="number" inputMode="numeric" min={0} step="any" value={odo} onChange={(e) => setOdo(e.target.value)} className="h-12 text-lg" />
             </div>
           </div>
           {vehicleId && (
             <p className="text-xs text-muted-foreground -mt-2">
-              {lastOdo != null ? `Último kilometraje registrado: ${fmtL(lastOdo)} km.` : 'Primera carga de este vehículo.'}
-              {' '}Anota el kilometraje para poder calcular el rendimiento.
+              {lastOdo != null ? `Último registrado: ${fmtL(lastOdo)} ${isHrs(vehicle) ? 'horas' : 'km'}.` : 'Primera carga de este equipo.'}
+              {' '}Anota {isHrs(vehicle) ? 'las horas' : 'el kilometraje'} para poder calcular el rendimiento.
             </p>
           )}
-          {odoLow && <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">El kilometraje es menor que el último registrado. Revisa el número.</p>}
+          {odoLow && <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">El valor es menor que el último registrado. Revisa el número.</p>}
           {l > tank && <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">Es más de lo que queda en el estanque según el sistema. ¿Falta registrar un ingreso?</p>}
-          {preview != null && <p className="text-sm text-green-800 bg-green-50 border border-green-200 rounded-lg px-3 py-2">Rendimiento desde la carga completa anterior: <strong>{preview.toFixed(1).replace('.', ',')} km/L</strong></p>}
+          {preview != null && <p className="text-sm text-green-800 bg-green-50 border border-green-200 rounded-lg px-3 py-2">Rendimiento desde la carga completa anterior: <strong>{effText(preview, vehicle)}</strong></p>}
           <div className="flex items-center justify-between gap-3 rounded-lg border px-3 py-2.5">
             <div>
               <Label htmlFor="c-full" className="text-sm font-medium">¿Se llenó el estanque del vehículo?</Label>
@@ -391,13 +394,13 @@ export default function FuelPage() {
         <div className="rounded-xl border p-4">
           <p className="text-sm font-semibold flex items-center gap-2"><Gauge className="h-4 w-4" /> Rendimiento promedio</p>
           {(() => {
-            const withEff = stats.filter(x => x.s.kmPerLiter != null);
+            const withEff = stats.filter(x => x.s.kmPerLiter != null && !isHrs(x.v));
             const km = withEff.reduce((s, x) => s + (x.s.km || 0), 0);
             const l = withEff.reduce((s, x) => s + (x.s.kmPerLiter ? (x.s.km || 0) / x.s.kmPerLiter : 0), 0);
             return (
               <>
                 <p className="text-4xl font-bold mt-1">{l > 0 ? (km / l).toFixed(1).replace('.', ',') : '—'} <span className="text-lg font-medium">km/L</span></p>
-                <p className="text-xs text-muted-foreground">{withEff.length ? `${withEff.length} vehículo(s) con datos` : 'Se calcula desde la 2ª carga con kilometraje'}</p>
+                <p className="text-xs text-muted-foreground">{withEff.length ? `${withEff.length} vehículo(s) con datos` : 'Se calcula desde la 2ª carga con kilometraje (las máquinas con horómetro se ven aparte)'}</p>
               </>
             );
           })()}
@@ -432,7 +435,7 @@ export default function FuelPage() {
                   <div className="flex-1">
                     <p className="font-bold text-lg">{r.vehicle_label} <span className="text-sm font-normal text-muted-foreground">· pedido N° {r.folio}</span></p>
                     <p className="text-sm">
-                      Pide <strong>{r.requester_name}</strong> · km <strong>{fmtL(r.odometer_km)}</strong> ·{' '}
+                      Pide <strong>{r.requester_name}</strong> · {isHrs(vehicles.find(x => x.id === r.vehicle_id)) ? 'horas' : 'km'} <strong>{fmtL(r.odometer_km)}</strong> ·{' '}
                       {r.liters_requested ? <strong>{fmtL(r.liters_requested)} L</strong> : 'estanque lleno'}
                     </p>
                     <p className="text-xs text-muted-foreground">{format(new Date(r.created_at), "dd/MM/yyyy 'a las' HH:mm", { locale: es })}{r.note ? ` · ${r.note}` : ''}</p>
@@ -532,9 +535,9 @@ export default function FuelPage() {
                     <th className="px-3 py-2.5 text-left font-medium">Vehículo</th>
                     <th className="px-3 py-2.5 text-right font-medium">Cargas</th>
                     <th className="px-3 py-2.5 text-right font-medium">Litros</th>
-                    <th className="px-3 py-2.5 text-right font-medium">Km recorridos</th>
+                    <th className="px-3 py-2.5 text-right font-medium">Km u horas</th>
                     <th className="px-3 py-2.5 text-right font-medium">Rendimiento</th>
-                    <th className="px-3 py-2.5 text-right font-medium">Último km</th>
+                    <th className="px-3 py-2.5 text-right font-medium">Último km u horas</th>
                     <th className="px-3 py-2.5 text-left font-medium">Última carga</th>
                   </tr>
                 </thead>
@@ -554,7 +557,7 @@ export default function FuelPage() {
                       <td className="px-3 py-2.5 text-right">{s.km != null ? fmtL(s.km) : '—'}</td>
                       <td className="px-3 py-2.5 text-right">
                         {s.kmPerLiter != null
-                          ? <span className="font-bold text-base">{s.kmPerLiter.toFixed(1).replace('.', ',')} <span className="text-xs font-normal">km/L</span></span>
+                          ? <span className="font-bold text-base">{effText(s.kmPerLiter, v)}</span>
                           : <span className="text-muted-foreground text-xs">{s.loads ? 'faltan 2 cargas completas con km' : 'sin cargas'}</span>}
                       </td>
                       <td className="px-3 py-2.5 text-right">{s.lastOdometer != null ? fmtL(s.lastOdometer) : '—'}</td>
@@ -591,7 +594,7 @@ export default function FuelPage() {
                     <th className="px-3 py-2.5 text-left font-medium">Movimiento</th>
                     <th className="px-3 py-2.5 text-right font-medium">Litros</th>
                     <th className="px-3 py-2.5 text-right font-medium">Kilometraje</th>
-                    <th className="px-3 py-2.5 text-right font-medium">km/L</th>
+                    <th className="px-3 py-2.5 text-right font-medium">Rendimiento</th>
                     <th className="px-3 py-2.5 text-left font-medium">Registró</th>
                     {isAdmin && <th className="px-3 py-2.5" />}
                   </tr>
@@ -616,7 +619,7 @@ export default function FuelPage() {
                           {fuelDelta(m) > 0 ? '+' : '−'}{fmtL(m.liters)}
                         </td>
                         <td className="px-3 py-2.5 text-right">{m.odometer_km != null ? fmtL(m.odometer_km) : '—'}</td>
-                        <td className="px-3 py-2.5 text-right">{eff != null ? eff.toFixed(1).replace('.', ',') : '—'}</td>
+                        <td className="px-3 py-2.5 text-right">{eff != null ? effText(eff, v) : '—'}</td>
                         <td className="px-3 py-2.5 whitespace-nowrap">{m.created_by_name || '—'}</td>
                         {isAdmin && (
                           <td className="px-3 py-2.5 text-right">
