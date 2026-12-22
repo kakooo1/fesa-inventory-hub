@@ -1,6 +1,7 @@
 import { AlertCircle } from 'lucide-react';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { MyRequestsPanel } from '@/components/requests/RequestsPanel';
+import { QuickActions } from '@/components/requests/QuickActions';
 import { PageHeader } from '@/components/ui/page-header';
 import { useAuth } from '@/contexts/AuthContext';
 
@@ -14,7 +15,8 @@ export default function TechnicianDashboard() {
         description="Este es tu resumen del día"
       />
 
-      <MyRequestsPanel />
+      <QuickActions />
+      <MyRequestsPanel hideActions />
 
       {/* Ayuda */}
       <div className="bg-blue-50 border border-blue-200 rounded-lg p-6">
