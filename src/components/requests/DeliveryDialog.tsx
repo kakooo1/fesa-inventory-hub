@@ -12,6 +12,8 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useMarkAsPickedUp, type MaterialRequestWithItems } from '@/hooks/useDatabase';
 import { SignaturePad } from './SignaturePad';
+import { LoanOrExchange } from './LoanOrExchange';
+import { Checkbox } from '@/components/ui/checkbox';
 import { downloadReceiptForRequest } from './receiptFromRequest';
 
 interface DeliveryDialogProps {
@@ -32,6 +34,10 @@ export function DeliveryDialog({ request, open, onOpenChange }: DeliveryDialogPr
   const [receiverSig, setReceiverSig] = useState<string | null>(null);
   const [delivererSig, setDelivererSig] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  // Por herramienta: ¿es cambio? ¿entregó la gastada?
+  const [exchange, setExchange] = useState<Record<string, boolean>>({});
+  const [oldReceived, setOldReceived] = useState<Record<string, boolean>>({});
+  const [dueDate, setDueDate] = useState('');
   // Reinicia las firmas cada vez que se abre para otra solicitud
   const [padKey, setPadKey] = useState(0);
 
@@ -41,7 +47,12 @@ export function DeliveryDialog({ request, open, onOpenChange }: DeliveryDialogPr
       setReceiverSig(null);
       setDelivererSig(null);
       setPadKey(k => k + 1);
+      setExchange(Object.fromEntries((request?.material_request_items || []).map(it => [it.id, !!it.is_exchange])));
+      setOldReceived({});
+      setDueDate(request?.expected_return || new Date(Date.now() + 7 * 86400000).toLocaleDateString('en-CA'));
     }
+    // Solo al abrir o cambiar de solicitud, para no borrar lo que ya se marcó o firmó
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, request?.id, requesterName]);
 
   if (!request) return null;
@@ -49,19 +60,24 @@ export function DeliveryDialog({ request, open, onOpenChange }: DeliveryDialogPr
   const items = (request.material_request_items || []).filter(
     it => (it.quantity_approved ?? it.quantity_requested) > 0
   );
-  const hasTools = items.some(it => (it.inventory_items?.category === 'tool' || !!it.inventory_items?.returnable));
-  const returnDay = request.expected_return
-    ? format(new Date(`${request.expected_return}T12:00:00`), "EEEE d 'de' MMMM", { locale: es })
-    : null;
+  const isTool = (it: (typeof items)[number]) => it.inventory_items?.category === 'tool' || !!it.inventory_items?.returnable;
+  const tools = items.filter(isTool);
+  const hasLoans = tools.some(it => !exchange[it.id]);
+  const returnDay = dueDate ? format(new Date(`${dueDate}T12:00:00`), "EEEE d 'de' MMMM", { locale: es }) : null;
 
-  const canConfirm = !!receiverName.trim() && !!receiverSig && !!delivererSig && !saving;
+  const canConfirm = !!receiverName.trim() && !!receiverSig && !!delivererSig && (!hasLoans || !!dueDate) && !saving;
 
   const handleConfirm = async () => {
     if (!userProfile) return;
     setSaving(true);
     try {
       // 1) Registrar la entrega (crea los préstamos de herramientas una sola vez)
-      await markPickedUp.mutateAsync({ requestId: request.id, pickedUpBy: userProfile.user_id });
+      await markPickedUp.mutateAsync({
+        requestId: request.id,
+        pickedUpBy: userProfile.user_id,
+        items: tools.map(it => ({ id: it.id, is_exchange: !!exchange[it.id], old_tool_received: !!oldReceived[it.id] })),
+        expectedReturn: hasLoans ? dueDate : null,
+      });
 
       // 2) Guardar las firmas para poder volver a generar el comprobante
       const { error } = await supabase
@@ -77,6 +93,11 @@ export function DeliveryDialog({ request, open, onOpenChange }: DeliveryDialogPr
       // 3) Descargar el comprobante
       await downloadReceiptForRequest({
         ...request,
+        material_request_items: (request.material_request_items || []).map(it => ({
+          ...it,
+          is_exchange: !!exchange[it.id],
+          old_tool_received: exchange[it.id] ? !!oldReceived[it.id] : null,
+        })),
         status: 'returned',
         picked_up_by: userProfile.user_id,
         picked_up_at: new Date().toISOString(),
@@ -125,7 +146,9 @@ export function DeliveryDialog({ request, open, onOpenChange }: DeliveryDialogPr
                       {it.quantity_approved ?? it.quantity_requested} {it.inventory_items?.unit}
                     </td>
                     <td className="px-3 py-2">
-                      {(it.inventory_items?.category === 'tool' || !!it.inventory_items?.returnable) ? (
+                      {isTool(it) && exchange[it.id] ? (
+                        <Badge className="bg-blue-100 text-blue-800">Cambio</Badge>
+                      ) : isTool(it) ? (
                         <Badge className="bg-amber-100 text-amber-800">Préstamo</Badge>
                       ) : (
                         <Badge variant="outline">Consumo</Badge>
@@ -137,11 +160,38 @@ export function DeliveryDialog({ request, open, onOpenChange }: DeliveryDialogPr
             </table>
           </div>
 
-          {hasTools && (
-            <p className="text-sm rounded-lg bg-amber-50 border border-amber-200 text-amber-900 px-3 py-2">
-              Las herramientas quedan prestadas
-              {returnDay ? <> y deben devolverse a más tardar el <strong>{returnDay}</strong>.</> : <> por 7 días.</>}
-            </p>
+          {tools.length > 0 && (
+            <div className="space-y-3">
+              <p className="text-base font-semibold">¿Se devuelve o es cambio?</p>
+              {tools.map(it => (
+                <div key={it.id} className="rounded-lg border p-3 space-y-2">
+                  <p className="font-medium break-words">{it.inventory_items?.name || 'Herramienta'}</p>
+                  <LoanOrExchange
+                    staff
+                    value={!!exchange[it.id]}
+                    onChange={(v) => setExchange(p => ({ ...p, [it.id]: v }))}
+                    name={it.inventory_items?.name}
+                  />
+                  {exchange[it.id] && (
+                    <label className="flex items-center gap-3 min-h-11 cursor-pointer">
+                      <Checkbox
+                        className="h-6 w-6"
+                        checked={!!oldReceived[it.id]}
+                        onCheckedChange={(c) => setOldReceived(p => ({ ...p, [it.id]: c === true }))}
+                      />
+                      <span>Entregó la herramienta gastada</span>
+                    </label>
+                  )}
+                </div>
+              ))}
+              {hasLoans && (
+                <div>
+                  <label className="block text-sm font-medium mb-1.5" htmlFor="due-date">Devolver a más tardar</label>
+                  <Input id="due-date" type="date" value={dueDate} min={new Date().toLocaleDateString('en-CA')} onChange={(e) => setDueDate(e.target.value)} className="max-w-[260px]" />
+                  {returnDay && <p className="text-sm text-muted-foreground mt-1">Las prestadas se devuelven el {returnDay}.</p>}
+                </div>
+              )}
+            </div>
           )}
 
           <div>
@@ -175,6 +225,7 @@ export function DeliveryDialog({ request, open, onOpenChange }: DeliveryDialogPr
                 !receiverName.trim() && 'nombre',
                 !receiverSig && 'firma de quien recibe',
                 !delivererSig && 'firma de bodega',
+                hasLoans && !dueDate && 'fecha de devolución',
               ].filter(Boolean).join(', ')}.
             </p>
           )}

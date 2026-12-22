@@ -6,6 +6,9 @@ export interface ReceiptLine {
   quantity: number;
   unit: string;
   isTool: boolean;
+  /** Cambio por desgaste: no se devuelve. */
+  isExchange?: boolean;
+  oldReceived?: boolean;
   /** Solo herramientas: fecha límite de devolución (ISO). */
   returnBy?: string | null;
 }
@@ -96,7 +99,7 @@ export async function downloadDeliveryReceipt(d: ReceiptData) {
     : null;
   field(
     'Devolver herramientas a más tardar',
-    lastReturn ? fmtDate(lastReturn) : 'No incluye herramientas',
+    lastReturn ? fmtDate(lastReturn) : 'Nada por devolver',
     col2,
     y
   );
@@ -127,7 +130,7 @@ export async function downloadDeliveryReceipt(d: ReceiptData) {
     }
     doc.text(nameLines, cols[0].x, y + 5.5);
     doc.text(`${l.quantity} ${l.unit}`, cols[1].x, y + 5.5);
-    doc.text(l.isTool ? 'Préstamo' : 'Consumo', cols[2].x, y + 5.5);
+    doc.text(l.isExchange ? 'Cambio' : l.isTool ? 'Préstamo' : 'Consumo', cols[2].x, y + 5.5);
     doc.text(l.isTool && l.returnBy ? fmtDate(l.returnBy) : '-', cols[3].x, y + 5.5);
     y += rowH;
     doc.setDrawColor(226);
@@ -141,8 +144,16 @@ export async function downloadDeliveryReceipt(d: ReceiptData) {
   const terms: string[] = [];
   if (tools.length) {
     terms.push(
-      'Las herramientas se entregan en préstamo y deben devolverse a bodega en buen estado, a más tardar en la fecha indicada.'
+      'Las herramientas marcadas como préstamo deben devolverse a bodega en buen estado, a más tardar en la fecha indicada.'
     );
+  }
+  const swaps = d.lines.filter(l => l.isExchange);
+  if (swaps.length) {
+    terms.push('Las herramientas marcadas como cambio reemplazan a una gastada y quedan a cargo de quien recibe.');
+    const got = swaps.filter(l => l.oldReceived).map(l => l.name);
+    const missing = swaps.filter(l => !l.oldReceived).map(l => l.name);
+    if (got.length) terms.push(`Entregó la gastada: ${got.join(', ')}.`);
+    if (missing.length) terms.push(`No entregó la gastada: ${missing.join(', ')}.`);
   }
   terms.push('Quien firma como receptor declara haber recibido conforme lo detallado en este comprobante.');
   if (d.taskNumber) terms.push(`N° de tarea 2Workers: ${d.taskNumber}.`);

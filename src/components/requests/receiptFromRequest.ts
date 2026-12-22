@@ -24,6 +24,8 @@ export async function downloadReceiptForRequest(request: MaterialRequestWithItem
       quantity: it.quantity_approved ?? it.quantity_requested,
       unit: it.inventory_items?.unit || '',
       isTool: it.inventory_items?.category === 'tool' || !!it.inventory_items?.returnable,
+      isExchange: !!it.is_exchange,
+      oldReceived: !!it.old_tool_received,
       returnBy: dueByItem.get(it.material_id) ?? null,
     }))
     .filter(l => l.quantity > 0);

@@ -149,6 +149,12 @@ export const RequestDetailDialog: React.FC<RequestDetailDialogProps> = ({
                     <tr key={item.id} className="border-b hover:bg-muted/20">
                       <td className="px-3 py-2">
                         {item.inventory_items?.name || 'Desconocido'}
+                        {item.is_exchange && (
+                          <span className="block text-sm text-blue-800">
+                            Cambio por desgaste
+                            {request.status === 'returned' && (item.old_tool_received ? ' · entregó la gastada' : ' · no entregó la gastada')}
+                          </span>
+                        )}
                       </td>
                       <td className="px-3 py-2 text-center font-medium">
                         {item.quantity_requested}

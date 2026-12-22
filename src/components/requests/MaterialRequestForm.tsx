@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { MaterialPicker } from './MaterialPicker';
+import { LoanOrExchange } from './LoanOrExchange';
 import { Plus, Trash2, Check } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useInventoryItems, useCreateMaterialRequest, useEditMaterialRequest, type MaterialRequestWithItems } from '@/hooks/useDatabase';
@@ -12,6 +13,7 @@ interface RequestItem {
   material_id: string;
   quantity_requested: number;
   notes?: string;
+  is_exchange?: boolean;
 }
 
 interface MaterialRequestFormProps {
@@ -52,11 +54,12 @@ export const MaterialRequestForm: React.FC<MaterialRequestFormProps> = ({
   const createRequest = useCreateMaterialRequest();
   const editRequest = useEditMaterialRequest();
 
-  const hasReturnable = isTool;
+  // Los cambios por desgaste no se devuelven: la fecha solo se pide si hay algún préstamo
+  const hasReturnable = isTool && items.some(i => !i.is_exchange);
 
   useEffect(() => {
     if (open && editing) {
-      setItems((editing.material_request_items || []).map(i => ({ material_id: i.material_id, quantity_requested: Number(i.quantity_requested) || 1, notes: i.notes || undefined })));
+      setItems((editing.material_request_items || []).map(i => ({ material_id: i.material_id, quantity_requested: Number(i.quantity_requested) || 1, notes: i.notes || undefined, is_exchange: !!i.is_exchange })));
       setNotes(editing.notes || '');
       setTaskNumber((editing as { task_number?: string | null }).task_number || '');
       setNeededBy(editing.needed_by || todayStr());
@@ -161,7 +164,7 @@ export const MaterialRequestForm: React.FC<MaterialRequestFormProps> = ({
           </div>
         ) : (<>
         <DialogHeader>
-          <DialogTitle>{editing ? `Modificar solicitud N° ${editing.folio ?? ''}` : isTool ? 'Pedir herramientas en préstamo' : 'Pedir materiales'}</DialogTitle>
+          <DialogTitle>{editing ? `Modificar solicitud N° ${editing.folio ?? ''}` : isTool ? 'Pedir herramientas' : 'Pedir materiales'}</DialogTitle>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -188,7 +191,8 @@ export const MaterialRequestForm: React.FC<MaterialRequestFormProps> = ({
             ) : (
               <div className="space-y-2">
                 {items.map((item, index) => (
-                  <div key={index} className="flex gap-2 items-end">
+                  <div key={index} className={isTool ? 'rounded-lg border p-2 space-y-2' : ''}>
+                  <div className="flex gap-2 items-end">
                     <div className="flex-1">
                       <MaterialPicker
                         items={materials}
@@ -220,11 +224,19 @@ export const MaterialRequestForm: React.FC<MaterialRequestFormProps> = ({
                       <Trash2 className="h-4 w-4" />
                     </Button>
                   </div>
+                  {isTool && (
+                    <LoanOrExchange
+                      value={!!item.is_exchange}
+                      onChange={(v) => updateItem(index, { is_exchange: v })}
+                      name={materials.find(m => m.id === item.material_id)?.name}
+                    />
+                  )}
+                  </div>
                 ))}
               </div>
             )}
             <p className="text-sm text-muted-foreground">
-              {isTool ? 'Las herramientas se prestan: después tienes que devolverlas.' : 'Los materiales se gastan: no hay que devolverlos.'}
+              {isTool ? 'Marca “Es cambio” si te la cambian por una gastada que tienes a cargo. Lleva la gastada a bodega.' : 'Los materiales se gastan: no hay que devolverlos.'}
             </p>
           </div>
 

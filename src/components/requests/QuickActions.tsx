@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils';
 
 const BIG = [
   { to: '/material-requests?nuevo=material', label: 'Pedir materiales', hint: 'Cosas que se gastan', Icon: PackagePlus, cls: 'bg-blue-50 border-blue-300 text-blue-900' },
-  { to: '/material-requests?nuevo=herramienta', label: 'Pedir herramientas', hint: 'Se prestan y se devuelven', Icon: Hammer, cls: 'bg-blue-50 border-blue-300 text-blue-900' },
+  { to: '/material-requests?nuevo=herramienta', label: 'Pedir herramientas', hint: 'En préstamo o por cambio', Icon: Hammer, cls: 'bg-blue-50 border-blue-300 text-blue-900' },
   { to: '/fuel-request', label: 'Pedir petróleo', hint: 'Para un vehículo o máquina', Icon: Fuel, cls: 'bg-amber-50 border-amber-300 text-amber-900' },
   { to: '/material-requests', label: 'Mis solicitudes', hint: 'Ver en qué va cada una', Icon: ListChecks, cls: 'bg-green-50 border-green-300 text-green-900' },
 ];
