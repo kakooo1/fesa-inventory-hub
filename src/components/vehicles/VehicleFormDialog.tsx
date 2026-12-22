@@ -25,13 +25,15 @@ import {
 } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
+import { VEHICLE_TYPES, unitFor, unitName } from '@/lib/vehicleKinds';
 import { useCreateVehicle, useUpdateVehicle, useProfiles, Vehicle } from '@/hooks/useDatabase';
 
 const formSchema = z.object({
-  plate: z.string().min(1, 'La patente es requerida').max(10),
+  vehicle_type: z.enum(['vehicle', 'alzahombre', 'yale', 'otro']),
+  plate: z.string().min(1, 'La patente o código es requerido').max(20),
   brand: z.string().min(1, 'La marca es requerida').max(50),
   model: z.string().min(1, 'El modelo es requerido').max(50),
-  year: z.coerce.number().min(1990).max(new Date().getFullYear() + 1),
+  year: z.coerce.number().min(1950).max(new Date().getFullYear() + 1),
   current_km: z.coerce.number().min(0, 'El kilometraje debe ser 0 o más'),
   status: z.enum(['ok', 'maintenance', 'inactive']),
   assigned_to: z.string().max(100).optional(),
@@ -56,6 +58,7 @@ export function VehicleFormDialog({ open, onOpenChange, vehicle }: VehicleFormDi
   const form = useForm<FormData>({
     resolver: zodResolver(formSchema),
     defaultValues: {
+      vehicle_type: 'vehicle',
       plate: '',
       brand: '',
       model: '',
@@ -71,6 +74,7 @@ export function VehicleFormDialog({ open, onOpenChange, vehicle }: VehicleFormDi
   useEffect(() => {
     if (vehicle) {
       form.reset({
+        vehicle_type: (vehicle.vehicle_type as FormData['vehicle_type']) || 'vehicle',
         plate: vehicle.plate,
         brand: vehicle.brand,
         model: vehicle.model,
@@ -83,6 +87,7 @@ export function VehicleFormDialog({ open, onOpenChange, vehicle }: VehicleFormDi
       });
     } else {
       form.reset({
+        vehicle_type: 'vehicle',
         plate: '',
         brand: '',
         model: '',
@@ -98,6 +103,8 @@ export function VehicleFormDialog({ open, onOpenChange, vehicle }: VehicleFormDi
 
   const onSubmit = (data: FormData) => {
     const vehicleData = {
+      vehicle_type: data.vehicle_type,
+      meter_unit: unitFor(data.vehicle_type),
       plate: data.plate.toUpperCase(),
       brand: data.brand,
       model: data.model,
@@ -118,23 +125,44 @@ export function VehicleFormDialog({ open, onOpenChange, vehicle }: VehicleFormDi
     onOpenChange(false);
   };
 
+  const type = form.watch('vehicle_type');
+  const unit = unitFor(type);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[500px]">
         <DialogHeader>
-          <DialogTitle>{isEditing ? 'Editar Vehículo' : 'Agregar Vehículo'}</DialogTitle>
+          <DialogTitle>{isEditing ? 'Editar Vehículo o equipo' : 'Agregar Vehículo o equipo'}</DialogTitle>
         </DialogHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
             <FormField
               control={form.control}
+              name="vehicle_type"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Tipo</FormLabel>
+                  <Select onValueChange={field.onChange} value={field.value}>
+                    <FormControl>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      {VEHICLE_TYPES.map(t => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
               name="plate"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Patente</FormLabel>
+                  <FormLabel>{type === 'vehicle' ? 'Patente' : 'Patente o código del equipo'}</FormLabel>
                   <FormControl>
                     <Input 
-                      placeholder="ABCD-12" 
+                      placeholder={type === 'vehicle' ? 'ABCD-12' : 'Ej: ALZA-01'} 
                       {...field} 
                       className="uppercase font-mono"
                     />
@@ -194,7 +222,7 @@ export function VehicleFormDialog({ open, onOpenChange, vehicle }: VehicleFormDi
                 name="current_km"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Kilometraje actual</FormLabel>
+                    <FormLabel>{unit === 'hrs' ? 'Horómetro actual (horas)' : 'Kilometraje actual'}</FormLabel>
                     <FormControl>
                       <Input type="number" {...field} />
                     </FormControl>
@@ -233,7 +261,7 @@ export function VehicleFormDialog({ open, onOpenChange, vehicle }: VehicleFormDi
                 name="next_maintenance_km"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Próxima mantención (km)</FormLabel>
+                    <FormLabel>Próxima mantención ({unit === 'hrs' ? 'horas' : 'km'})</FormLabel>
                     <FormControl>
                       <Input type="number" {...field} />
                     </FormControl>
