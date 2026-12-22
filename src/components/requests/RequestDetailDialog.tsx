@@ -9,7 +9,8 @@ import {
 } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Check, X, RotateCcw, FileDown, Loader2 } from 'lucide-react';
+import { Check, X, RotateCcw, FileDown, Loader2, Pencil } from 'lucide-react';
+import { MaterialRequestForm } from './MaterialRequestForm';
 import { useState } from 'react';
 import { MaterialRequestWithItems, useRequestLoans } from '@/hooks/useDatabase';
 import { ReturnLoanDialog, fmtQty } from './ReturnLoanDialog';
@@ -47,6 +48,7 @@ export const RequestDetailDialog: React.FC<RequestDetailDialogProps> = ({
   const [returning, setReturning] = useState<(typeof loans)[number] | null>(null);
   const canMarkReturned = (userProfile?.role === 'admin' || userProfile?.role === 'secretaria') || userProfile?.role === 'bodeguero';
   const [downloading, setDownloading] = useState(false);
+  const [editOpen, setEditOpen] = useState(false);
 
   if (!request) return null;
 
@@ -258,6 +260,13 @@ export const RequestDetailDialog: React.FC<RequestDetailDialogProps> = ({
               </Button>
             )}
 
+            {request.status === 'pending' && userProfile && (userProfile.user_id === request.requester_id || ['admin', 'secretaria', 'bodeguero'].includes(userProfile.role)) && (
+              <Button variant="outline" className="gap-2 mr-auto" onClick={() => setEditOpen(true)}>
+                <Pencil className="h-4 w-4" />
+                Modificar solicitud
+              </Button>
+            )}
+
             {showApprovalButtons && request.status === 'pending' && (
               <>
                 <Button
@@ -302,6 +311,14 @@ export const RequestDetailDialog: React.FC<RequestDetailDialogProps> = ({
           </div>
         </div>
       </DialogContent>
+      <MaterialRequestForm
+        open={editOpen}
+        onOpenChange={setEditOpen}
+        requesterId={request.requester_id}
+        editing={request}
+        mode={(request.material_request_items || []).some(i => i.inventory_items?.category === 'tool' || i.inventory_items?.returnable) ? 'tool' : 'material'}
+        onSuccess={() => onOpenChange(false)}
+      />
       <ReturnLoanDialog loan={returning} open={!!returning} onOpenChange={(o) => !o && setReturning(null)} />
     </Dialog>
   );

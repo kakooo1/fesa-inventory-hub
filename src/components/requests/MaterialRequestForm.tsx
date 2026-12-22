@@ -5,7 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { MaterialPicker } from './MaterialPicker';
 import { Plus, Trash2 } from 'lucide-react';
-import { useInventoryItems, useCreateMaterialRequest } from '@/hooks/useDatabase';
+import { useInventoryItems, useCreateMaterialRequest, useEditMaterialRequest, type MaterialRequestWithItems } from '@/hooks/useDatabase';
 
 interface RequestItem {
   material_id: string;
@@ -20,6 +20,8 @@ interface MaterialRequestFormProps {
   onSuccess?: () => void;
   /** 'material': cosas que se consumen. 'tool': herramientas y cosas que se devuelven (préstamo). */
   mode?: 'material' | 'tool';
+  /** Si viene una solicitud pendiente, el formulario sirve para corregirla en vez de crear otra. */
+  editing?: MaterialRequestWithItems | null;
 }
 
 export const MaterialRequestForm: React.FC<MaterialRequestFormProps> = ({
@@ -28,6 +30,7 @@ export const MaterialRequestForm: React.FC<MaterialRequestFormProps> = ({
   requesterId,
   onSuccess,
   mode = 'material',
+  editing = null,
 }) => {
   const emptyRow = (): RequestItem => ({ material_id: '', quantity_requested: 1 });
   const [items, setItems] = useState<RequestItem[]>([emptyRow()]);
@@ -43,13 +46,20 @@ export const MaterialRequestForm: React.FC<MaterialRequestFormProps> = ({
   const isTool = mode === 'tool';
   const materials = allItems.filter(m => (m.category === 'tool' || m.returnable) === isTool);
   const createRequest = useCreateMaterialRequest();
+  const editRequest = useEditMaterialRequest();
 
   const hasReturnable = isTool;
 
   useEffect(() => {
-    if (open) { setItems([emptyRow()]); setNotes(''); setTaskNumber(''); setNeededBy(todayStr()); setExpectedReturn(plusDaysStr(7)); }
+    if (open && editing) {
+      setItems((editing.material_request_items || []).map(i => ({ material_id: i.material_id, quantity_requested: Number(i.quantity_requested) || 1, notes: i.notes || undefined })));
+      setNotes(editing.notes || '');
+      setTaskNumber((editing as { task_number?: string | null }).task_number || '');
+      setNeededBy(editing.needed_by || todayStr());
+      setExpectedReturn(editing.expected_return || plusDaysStr(7));
+    } else if (open) { setItems([emptyRow()]); setNotes(''); setTaskNumber(''); setNeededBy(todayStr()); setExpectedReturn(plusDaysStr(7)); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, mode]);
+  }, [open, mode, editing?.id]);
 
   const addItem = () => {
     setItems([...items, { material_id: '', quantity_requested: 1 }]);
@@ -90,6 +100,19 @@ export const MaterialRequestForm: React.FC<MaterialRequestFormProps> = ({
 
     setIsLoading(true);
     try {
+      if (editing) {
+        await editRequest.mutateAsync({
+          request_id: editing.id,
+          items: chosen,
+          notes: notes.trim() || undefined,
+          needed_by: neededBy || null,
+          expected_return: hasReturnable ? expectedReturn || null : null,
+          task_number: taskNumber.trim() || null,
+        });
+        onOpenChange(false);
+        onSuccess?.();
+        return;
+      }
       await createRequest.mutateAsync({
         requester_id: requesterId,
         items: chosen,
@@ -118,7 +141,7 @@ export const MaterialRequestForm: React.FC<MaterialRequestFormProps> = ({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>{isTool ? 'Pedir herramientas en préstamo' : 'Pedir materiales'}</DialogTitle>
+          <DialogTitle>{editing ? `Modificar solicitud N° ${editing.folio ?? ''}` : isTool ? 'Pedir herramientas en préstamo' : 'Pedir materiales'}</DialogTitle>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-4">
@@ -246,7 +269,7 @@ export const MaterialRequestForm: React.FC<MaterialRequestFormProps> = ({
               type="submit"
               disabled={isLoading || !items.some(i => i.material_id)}
             >
-              {isLoading ? 'Enviando...' : 'Enviar Solicitud'}
+              {isLoading ? 'Guardando...' : editing ? 'Guardar cambios' : 'Enviar Solicitud'}
             </Button>
           </div>
         </form>
