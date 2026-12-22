@@ -36,7 +36,7 @@ const usernameSchema = z.string().trim().toLowerCase().regex(/^[a-z0-9._-]{3,30}
 const editFormSchema = z.object({
   name: z.string().min(1, 'El nombre es requerido').max(100),
   username: usernameSchema,
-  role: z.enum(['admin', 'supervisor', 'technician', 'bodeguero', 'secretaria']),
+  role: z.enum(['admin', 'supervisor', 'technician', 'bodeguero', 'secretaria', 'pantalla']),
   active: z.boolean(),
 });
 
@@ -45,13 +45,13 @@ const createFormSchema = z.object({
   username: usernameSchema,
   email: z.union([z.literal(''), z.string().email('Correo inválido')]),
   password: z.string().min(6, 'La contraseña debe tener al menos 6 caracteres'),
-  role: z.enum(['admin', 'supervisor', 'technician', 'bodeguero', 'secretaria']),
+  role: z.enum(['admin', 'supervisor', 'technician', 'bodeguero', 'secretaria', 'pantalla']),
 });
 
 type EditFormData = z.infer<typeof editFormSchema>;
 type CreateFormData = z.infer<typeof createFormSchema>;
 
-type ProfileWithRole = Profile & { role: 'admin' | 'supervisor' | 'technician' | 'bodeguero' | 'secretaria' };
+type ProfileWithRole = Profile & { role: 'admin' | 'supervisor' | 'technician' | 'bodeguero' | 'secretaria' | 'pantalla' };
 
 interface UserFormDialogProps {
   open: boolean;
@@ -242,6 +242,7 @@ export function UserFormDialog({ open, onOpenChange, user }: UserFormDialogProps
                         <SelectItem value="supervisor">Supervisor</SelectItem>
                         <SelectItem value="technician">Técnico</SelectItem>
                         <SelectItem value="bodeguero">Bodeguero</SelectItem>
+                        <SelectItem value="pantalla">Pantalla (solo muestra el estado de las solicitudes)</SelectItem>
                       </SelectContent>
                     </Select>
                     <FormMessage />
@@ -385,6 +386,7 @@ export function UserFormDialog({ open, onOpenChange, user }: UserFormDialogProps
                       <SelectItem value="supervisor">Supervisor</SelectItem>
                       <SelectItem value="technician">Técnico</SelectItem>
                       <SelectItem value="bodeguero">Bodeguero</SelectItem>
+                        <SelectItem value="pantalla">Pantalla (solo muestra el estado de las solicitudes)</SelectItem>
                     </SelectContent>
                   </Select>
                   <FormMessage />
