@@ -78,7 +78,7 @@ function itemsSummary(r: MaterialRequestWithItems) {
 }
 
 /** Panel grande y simple con las solicitudes propias en curso y las rechazadas recientes. */
-export function MyRequestsPanel() {
+export function MyRequestsPanel({ hideActions = false }: { hideActions?: boolean } = {}) {
   const { userProfile } = useAuth();
   const { data: requests = [], isLoading } = useMaterialRequests(undefined, userProfile?.user_id);
   const { data: loans = [] } = useLoans();
@@ -116,7 +116,7 @@ export function MyRequestsPanel() {
           <h2 className="text-2xl font-bold">Mis solicitudes</h2>
           <p className="text-base text-muted-foreground">Aquí ves en qué va cada cosa que pediste.</p>
         </div>
-        <div className="flex flex-col sm:flex-row gap-2">
+        {!hideActions && <div className="flex flex-col sm:flex-row gap-2">
           <Button asChild variant="outline" size="lg" className="h-12 text-base gap-2">
             <Link to="/fuel-request"><Fuel className="h-5 w-5" /> Pedir petróleo</Link>
           </Button>
@@ -128,7 +128,7 @@ export function MyRequestsPanel() {
             <Plus className="h-5 w-5" />
             Pedir materiales
           </Button>
-        </div>
+        </div>}
       </div>
 
       {isLoading ? (
@@ -137,7 +137,7 @@ export function MyRequestsPanel() {
         <div className="rounded-xl border-2 border-dashed p-8 text-center">
           <ClipboardList className="h-10 w-10 mx-auto text-muted-foreground mb-2" />
           <p className="text-lg font-medium">No tienes solicitudes en curso</p>
-          <p className="text-muted-foreground">Cuando necesites algo, pulsa “Pedir materiales” o “Pedir herramientas”.</p>
+          <p className="text-muted-foreground">Cuando necesites algo, usa los botones grandes de arriba.</p>
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">

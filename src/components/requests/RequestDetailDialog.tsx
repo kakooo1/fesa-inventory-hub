@@ -67,8 +67,8 @@ export const RequestDetailDialog: React.FC<RequestDetailDialogProps> = ({
     };
 
     const labels: Record<string, string> = {
-      pending: 'Pendiente',
-      approved: 'Aprobada',
+      pending: 'Esperando aprobación',
+      approved: 'Aprobada, en preparación',
       rejected: 'Rechazada',
       dispatched: 'Despachada',
       completed: 'Completada',

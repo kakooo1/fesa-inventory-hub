@@ -4,7 +4,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { MaterialPicker } from './MaterialPicker';
-import { Plus, Trash2 } from 'lucide-react';
+import { Plus, Trash2, Check } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
 import { useInventoryItems, useCreateMaterialRequest, useEditMaterialRequest, type MaterialRequestWithItems } from '@/hooks/useDatabase';
 
 interface RequestItem {
@@ -41,6 +42,9 @@ export const MaterialRequestForm: React.FC<MaterialRequestFormProps> = ({
   const [neededBy, setNeededBy] = useState(todayStr());
   const [expectedReturn, setExpectedReturn] = useState(plusDaysStr(7));
   const [isLoading, setIsLoading] = useState(false);
+  const [sent, setSent] = useState<{ folio: number | null } | null>(null);
+  const navigate = useNavigate();
+  const closeAll = (o: boolean) => { if (!o) setSent(null); onOpenChange(o); };
   
   const { data: allItems = [] } = useInventoryItems();
   const isTool = mode === 'tool';
@@ -113,7 +117,7 @@ export const MaterialRequestForm: React.FC<MaterialRequestFormProps> = ({
         onSuccess?.();
         return;
       }
-      await createRequest.mutateAsync({
+      const created = await createRequest.mutateAsync({
         requester_id: requesterId,
         items: chosen,
         notes: notes.trim() || undefined,
@@ -128,7 +132,7 @@ export const MaterialRequestForm: React.FC<MaterialRequestFormProps> = ({
       setTaskNumber('');
       setNeededBy(todayStr());
       setExpectedReturn(plusDaysStr(7));
-      onOpenChange(false);
+      setSent({ folio: (created as { folio?: number | null } | null)?.folio ?? null });
       onSuccess?.();
     } catch (error) {
       console.error('Error al crear solicitud:', error);
@@ -138,8 +142,24 @@ export const MaterialRequestForm: React.FC<MaterialRequestFormProps> = ({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={closeAll}>
       <DialogContent className="sm:max-w-[600px] max-h-[90vh] overflow-y-auto">
+        {sent ? (
+          <div className="text-center py-4" role="status" aria-live="polite">
+            <div className="mx-auto mb-4 h-20 w-20 rounded-full bg-green-100 text-green-700 flex items-center justify-center">
+              <Check className="h-12 w-12" aria-hidden="true" />
+            </div>
+            <DialogTitle className="text-2xl">Solicitud enviada</DialogTitle>
+            {sent.folio != null && <p className="text-xl mt-2">Tu solicitud es la N° {sent.folio}</p>}
+            <p className="text-lg text-muted-foreground mt-2 mb-6">
+              Ahora espera la aprobación. Te llegará un aviso al celular cuando avance.
+            </p>
+            <div className="flex flex-col gap-3">
+              <Button size="lg" onClick={() => { closeAll(false); navigate('/material-requests'); }}>Ver mi solicitud</Button>
+              <Button size="lg" variant="outline" onClick={() => closeAll(false)}>Volver al inicio</Button>
+            </div>
+          </div>
+        ) : (<>
         <DialogHeader>
           <DialogTitle>{editing ? `Modificar solicitud N° ${editing.folio ?? ''}` : isTool ? 'Pedir herramientas en préstamo' : 'Pedir materiales'}</DialogTitle>
         </DialogHeader>
@@ -203,6 +223,9 @@ export const MaterialRequestForm: React.FC<MaterialRequestFormProps> = ({
                 ))}
               </div>
             )}
+            <p className="text-sm text-muted-foreground">
+              {isTool ? 'Las herramientas se prestan: después tienes que devolverlas.' : 'Los materiales se gastan: no hay que devolverlos.'}
+            </p>
           </div>
 
           {/* Tarea 2Workers */}
@@ -216,7 +239,7 @@ export const MaterialRequestForm: React.FC<MaterialRequestFormProps> = ({
               onChange={(e) => setTaskNumber(e.target.value)}
               className="h-11 max-w-[260px]"
             />
-            <p className="text-xs text-muted-foreground mt-1">El número de la tarea en 2Workers para la que pides el material.</p>
+            <p className="text-sm text-muted-foreground mt-1">El número de la tarea en 2Workers para la que pides el material.</p>
           </div>
 
           {/* Fechas */}
@@ -229,6 +252,7 @@ export const MaterialRequestForm: React.FC<MaterialRequestFormProps> = ({
                 min={todayStr()}
                 onChange={(e) => setNeededBy(e.target.value)}
               />
+              <p className="text-sm text-muted-foreground mt-1">El día en que necesitas tenerlo en tus manos.</p>
             </div>
             {hasReturnable && (
               <div>
@@ -239,7 +263,7 @@ export const MaterialRequestForm: React.FC<MaterialRequestFormProps> = ({
                   min={neededBy || todayStr()}
                   onChange={(e) => setExpectedReturn(e.target.value)}
                 />
-                <p className="text-xs text-muted-foreground mt-1">Las herramientas se prestan: indica cuándo las devuelves.</p>
+                <p className="text-sm text-muted-foreground mt-1">Las herramientas se prestan: indica cuándo las devuelves.</p>
               </div>
             )}
           </div>
@@ -260,19 +284,22 @@ export const MaterialRequestForm: React.FC<MaterialRequestFormProps> = ({
             <Button
               type="button"
               variant="outline"
-              onClick={() => onOpenChange(false)}
+              size="lg"
+              onClick={() => closeAll(false)}
               disabled={isLoading}
             >
               Cancelar
             </Button>
             <Button
               type="submit"
+              size="lg"
               disabled={isLoading || !items.some(i => i.material_id)}
             >
-              {isLoading ? 'Guardando...' : editing ? 'Guardar cambios' : 'Enviar Solicitud'}
+              {isLoading ? 'Guardando...' : editing ? 'Guardar cambios' : 'Enviar solicitud'}
             </Button>
           </div>
         </form>
+        </>)}
       </DialogContent>
     </Dialog>
   );
