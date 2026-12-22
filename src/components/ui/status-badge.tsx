@@ -19,7 +19,7 @@ const statusStyles: Record<StatusType, string> = {
 export function StatusBadge({ status, children, className }: StatusBadgeProps) {
   return (
     <span className={cn(
-      "inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border",
+      "inline-flex items-center px-3 py-1 rounded-full text-sm font-medium border",
       statusStyles[status],
       className
     )}>
