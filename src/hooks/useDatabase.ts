@@ -741,6 +741,9 @@ export interface MaterialRequestItem {
   quantity_requested: number;
   quantity_approved: number | null;
   quantity_dispatched: number | null;
+  /** Cambio por desgaste: queda a cargo del trabajador, no se devuelve. */
+  is_exchange?: boolean;
+  old_tool_received?: boolean | null;
   notes: string | null;
   created_at: string;
   updated_at: string;
@@ -842,7 +845,7 @@ export function useCreateMaterialRequest() {
       task_number,
     }: {
       requester_id: string;
-      items: Array<{ material_id: string; quantity_requested: number; notes?: string }>;
+      items: Array<{ material_id: string; quantity_requested: number; notes?: string; is_exchange?: boolean }>;
       notes?: string;
       needed_by?: string | null;
       expected_return?: string | null;
@@ -870,6 +873,7 @@ export function useCreateMaterialRequest() {
         material_id: item.material_id,
         quantity_requested: item.quantity_requested,
         notes: item.notes,
+        is_exchange: !!item.is_exchange,
       }));
 
       const { error: itemsError } = await supabase
@@ -908,7 +912,7 @@ export function useEditMaterialRequest() {
   return useMutation({
     mutationFn: async (p: {
       request_id: string;
-      items: Array<{ material_id: string; quantity_requested: number; notes?: string }>;
+      items: Array<{ material_id: string; quantity_requested: number; notes?: string; is_exchange?: boolean }>;
       notes?: string;
       needed_by?: string | null;
       expected_return?: string | null;
@@ -916,7 +920,7 @@ export function useEditMaterialRequest() {
     }) => {
       const { error } = await (supabase as any).rpc('edit_material_request', {
         p_request_id: p.request_id,
-        p_items: p.items.map(i => ({ material_id: i.material_id, quantity_requested: i.quantity_requested, notes: i.notes ?? '' })),
+        p_items: p.items.map(i => ({ material_id: i.material_id, quantity_requested: i.quantity_requested, notes: i.notes ?? '', is_exchange: !!i.is_exchange })),
         p_notes: p.notes ?? '',
         p_needed_by: p.needed_by || null,
         p_expected_return: p.expected_return || null,
@@ -1272,9 +1276,18 @@ export function useMarkAsPickedUp() {
   const queryClient = useQueryClient();
   return useMutation({
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    mutationFn: async ({ requestId, pickedUpBy }: { requestId: string; pickedUpBy: string }) => {
+    mutationFn: async ({ requestId, pickedUpBy, items, expectedReturn }: {
+      requestId: string;
+      pickedUpBy: string;
+      items?: Array<{ id: string; is_exchange: boolean; old_tool_received: boolean }>;
+      expectedReturn?: string | null;
+    }) => {
       // Marca la solicitud como retirada y deja las herramientas como préstamo a nombre de quien pidió
-      const { error } = await supabase.rpc('mark_request_picked_up' as never, { p_request_id: requestId } as never);
+      const { error } = await supabase.rpc('mark_request_picked_up' as never, {
+        p_request_id: requestId,
+        ...(items ? { p_items: items } : {}),
+        ...(expectedReturn ? { p_expected_return: expectedReturn } : {}),
+      } as never);
       if (error) throw error;
       return { id: requestId };
     },
@@ -1296,7 +1309,7 @@ export function useMarkAsPickedUp() {
         queryKey: ['loans'],
         type: 'active'
       });
-      toast.success('Solicitud marcada como retirada. Préstamos creados para herramientas');
+      toast.success('Entrega registrada');
     },
     onError: (error) => {
       toast.error('Error: ' + error.message);
