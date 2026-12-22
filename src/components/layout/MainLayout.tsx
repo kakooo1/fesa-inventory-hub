@@ -3,6 +3,7 @@ import { Sidebar, MobileNav } from './Sidebar';
 import { useAuth } from '@/contexts/AuthContext';
 import { checkOverdueLoans } from '@/hooks/useDatabase';
 import { cn } from '@/lib/utils';
+import { AccessibilityButtons } from './AccessibilityButtons';
 
 interface MainLayoutProps {
   children: ReactNode;
@@ -54,6 +55,7 @@ export function MainLayout({ children }: MainLayoutProps) {
           {children}
         </div>
       </main>
+      <AccessibilityButtons />
     </div>
   );
 }

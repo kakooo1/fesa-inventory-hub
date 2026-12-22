@@ -8,6 +8,7 @@ import {
   HandCoins,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
   LogOut,
   FileText,
   Bell,
@@ -37,7 +38,7 @@ const ROLE_LABELS: Record<string, string> = {
 };
 
 const navigation = [
-  { name: 'Dashboard', href: '/', icon: LayoutDashboard, rolesAllowed: ['admin', 'secretaria', 'technician', 'bodeguero', 'supervisor'] },
+  { name: 'Inicio', href: '/', icon: LayoutDashboard, rolesAllowed: ['admin', 'secretaria', 'technician', 'bodeguero', 'supervisor'] },
   { name: 'Materiales', href: '/materials', icon: Package, rolesAllowed: ['admin', 'secretaria', 'bodeguero', 'supervisor'] },
   { name: 'Herramientas', href: '/tools', icon: Wrench, rolesAllowed: ['admin', 'secretaria', 'bodeguero', 'supervisor'] },
   { name: 'Ropa', href: '/clothing', icon: Shirt, rolesAllowed: ['admin', 'secretaria', 'bodeguero', 'supervisor'] },
@@ -74,23 +75,16 @@ function NavContent({ collapsed, onNavigate }: NavContentProps) {
     return true;
   });
 
-  return (
-    <>
-      {/* Logo */}
-      <div className="flex items-center justify-center h-20 shrink-0 border-b border-sidebar-border">
-        <img
-          src={collapsed ? fesaIcon : fesaLogo}
-          alt="FESA"
-          className={cn(
-            "transition-all duration-300",
-            collapsed ? "h-10 w-10 object-contain" : "h-10"
-          )}
-        />
-      </div>
+  const SECONDARY: Record<string, string[]> = {
+    technician: ['Historial', 'Notificaciones'],
+    supervisor: ['Materiales', 'Herramientas', 'Ropa', 'EPP', 'Préstamo de Herramientas', 'Vehículos', 'Historial', 'Notificaciones'],
+  };
+  const secondaryNames = SECONDARY[userProfile?.role || ''] || [];
+  const mainNav = filteredNav.filter(i => !secondaryNames.includes(i.name));
+  const moreNav = filteredNav.filter(i => secondaryNames.includes(i.name));
+  const [moreOpen, setMoreOpen] = useState(() => moreNav.some(i => i.href.split('?')[0] === location.pathname));
 
-      {/* Navigation */}
-      <nav className="flex-1 py-6 px-3 space-y-2 overflow-y-auto">
-        {filteredNav.map((item) => {
+  const renderItem = (item: (typeof navigation)[number]) => {
           const [itemPath, itemQuery = ''] = item.href.split('?');
           const isActive = location.pathname === itemPath && (itemQuery ? location.search === `?${itemQuery}` : !location.search.includes('nuevo='));
           return (
@@ -118,7 +112,43 @@ function NavContent({ collapsed, onNavigate }: NavContentProps) {
               )}
             </Link>
           );
-        })}
+        };
+
+  return (
+    <>
+      {/* Logo */}
+      <div className="flex items-center justify-center h-20 shrink-0 border-b border-sidebar-border">
+        <img
+          src={collapsed ? fesaIcon : fesaLogo}
+          alt="FESA"
+          className={cn(
+            "transition-all duration-300",
+            collapsed ? "h-10 w-10 object-contain" : "h-10"
+          )}
+        />
+      </div>
+
+      {/* Navigation */}
+      <nav className="flex-1 py-6 px-3 space-y-2 overflow-y-auto">
+        {mainNav.map(renderItem)}
+        {moreNav.length > 0 && (
+          <>
+            <button
+              type="button"
+              onClick={() => setMoreOpen(o => !o)}
+              aria-expanded={moreOpen}
+              title={collapsed ? 'Más opciones' : undefined}
+              className={cn(
+                "flex items-center gap-3 px-4 py-3 rounded-lg w-full text-sidebar-foreground/80 hover:bg-sidebar-accent hover:text-sidebar-foreground",
+                collapsed && "justify-center px-0"
+              )}
+            >
+              <ChevronDown className={cn("h-5 w-5 flex-shrink-0 transition-transform", moreOpen && "rotate-180")} />
+              {!collapsed && <span className="font-medium">Más opciones</span>}
+            </button>
+            {moreOpen && moreNav.map(renderItem)}
+          </>
+        )}
       </nav>
 
       {/* User info */}

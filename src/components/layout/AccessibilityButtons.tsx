@@ -1,0 +1,112 @@
+import { useState } from 'react';
+import { useLocation } from 'react-router-dom';
+import { CircleHelp, ALargeSmall } from 'lucide-react';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Button } from '@/components/ui/button';
+import { nextTextSize, readTextSize, saveTextSize, TEXT_SIZES } from '@/lib/textSize';
+import { useAuth } from '@/contexts/AuthContext';
+
+interface Help { title: string; steps: string[] }
+
+const HELP: Record<string, Help> = {
+  '/': {
+    title: 'Pantalla de inicio',
+    steps: [
+      'Pulsa el botón grande de lo que necesitas: materiales, herramientas, petróleo o permiso.',
+      'Abajo ves en qué va cada cosa que pediste.',
+      'Cuando diga “Lista para retirar”, pasa a bodega.',
+    ],
+  },
+  '/material-requests': {
+    title: 'Solicitudes',
+    steps: [
+      'Pulsa “Pedir materiales” o “Pedir herramientas”.',
+      'Busca lo que necesitas escribiendo el nombre y elige la cantidad.',
+      'Pulsa “Enviar solicitud”. Te avisaremos cuando la aprueben y cuando esté lista.',
+    ],
+  },
+  '/fuel-request': {
+    title: 'Pedir petróleo',
+    steps: [
+      'Elige el vehículo o la máquina.',
+      'Anota el kilometraje (o las horas, si es una máquina) y cuántos litros necesitas.',
+      'Pulsa enviar. Bodega te cargará el petróleo.',
+    ],
+  },
+  '/leave': {
+    title: 'Permisos y vacaciones',
+    steps: [
+      'Pulsa el botón para pedir un permiso o vacaciones.',
+      'Elige la fecha y escribe el motivo.',
+      'El administrador lo aprueba y te llega un aviso.',
+    ],
+  },
+};
+
+const GENERIC: Help = {
+  title: 'Ayuda',
+  steps: [
+    'Usa el menú de la izquierda (en el celular, el botón de arriba a la izquierda) para moverte entre secciones.',
+    'Si te equivocas en una solicitud pendiente, puedes abrirla y pulsar “Modificar solicitud”.',
+    'Si algo no funciona, avisa al administrador.',
+  ],
+};
+
+/** Botones flotantes: ayuda de la pantalla y tamaño de letra (A+). */
+export function AccessibilityButtons() {
+  const { pathname } = useLocation();
+  const { userProfile } = useAuth();
+  const [open, setOpen] = useState(false);
+  const [size, setSize] = useState(readTextSize);
+
+  if (!userProfile) return null;
+  const help = HELP[pathname] || GENERIC;
+  const level = (TEXT_SIZES as readonly number[]).indexOf(size) + 1;
+
+  return (
+    <>
+      <div className="fixed bottom-4 right-4 z-40 flex flex-col gap-3 print:hidden">
+        <Button
+          type="button"
+          variant="secondary"
+          className="h-14 w-14 rounded-full p-0 shadow-lg border-2 border-primary/30"
+          aria-label={`Cambiar tamaño de letra. Ahora: ${level} de ${TEXT_SIZES.length}`}
+          title="Tamaño de letra"
+          onClick={() => { const n = nextTextSize(size); setSize(n); saveTextSize(n); }}
+        >
+          <span className="flex flex-col items-center leading-none">
+            <ALargeSmall className="h-6 w-6" />
+            <span className="text-[11px] font-bold mt-0.5">A{'+'.repeat(level - 1)}</span>
+          </span>
+        </Button>
+        <Button
+          type="button"
+          className="h-14 w-14 rounded-full p-0 shadow-lg"
+          aria-label="Ayuda"
+          title="Ayuda"
+          onClick={() => setOpen(true)}
+        >
+          <CircleHelp className="h-8 w-8" />
+        </Button>
+      </div>
+
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="sm:max-w-[520px]">
+          <DialogHeader>
+            <DialogTitle>{help.title}</DialogTitle>
+            <DialogDescription>Así se hace, paso a paso:</DialogDescription>
+          </DialogHeader>
+          <ol className="space-y-3">
+            {help.steps.map((s, i) => (
+              <li key={i} className="flex gap-3 items-start">
+                <span className="shrink-0 h-9 w-9 rounded-full bg-primary text-primary-foreground flex items-center justify-center font-bold">{i + 1}</span>
+                <span className="text-lg leading-snug pt-0.5">{s}</span>
+              </li>
+            ))}
+          </ol>
+          <Button className="w-full mt-2" onClick={() => setOpen(false)}>Entendido</Button>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
