@@ -31,6 +31,7 @@ const roleLabels = {
   supervisor: 'Supervisor',
   technician: 'Técnico',
   bodeguero: 'Bodeguero',
+  pantalla: 'Pantalla',
 };
 
 const roleIcons = {
@@ -39,9 +40,10 @@ const roleIcons = {
   supervisor: UserCog,
   technician: Users,
   bodeguero: Users,
+  pantalla: Users,
 };
 
-type ProfileWithRole = Profile & { role: 'admin' | 'supervisor' | 'technician' | 'bodeguero' | 'secretaria' };
+type ProfileWithRole = Profile & { role: 'admin' | 'supervisor' | 'technician' | 'bodeguero' | 'secretaria' | 'pantalla' };
 
 export default function UsersPage() {
   const { userProfile, user } = useAuth();

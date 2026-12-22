@@ -349,7 +349,7 @@ export default function MaterialRequests() {
         <Tabs value={activeTab} onValueChange={setActiveTab} className="mt-6">
           <TabsList>
             <TabsTrigger value="pendientes">Pendientes</TabsTrigger>
-            <TabsTrigger value="aprobadas">Aprobadas</TabsTrigger>
+            <TabsTrigger value="aprobadas">Por preparar</TabsTrigger>
             <TabsTrigger value="rechazadas">Rechazadas</TabsTrigger>
             <TabsTrigger value="despachadas">Listo para Retiro</TabsTrigger>
             <TabsTrigger value="retiradas">Retiradas</TabsTrigger>
@@ -375,9 +375,19 @@ export default function MaterialRequests() {
           </TabsContent>
 
           <TabsContent value="aprobadas" className="mt-6">
+            {/* Si el bodeguero no está, el jefe o la secretaria también prepara y entrega */}
             <MaterialRequestList
               status="approved"
               readyForPickup={false}
+              showReadyButton={true}
+              onMarkReady={async (request) => {
+                try {
+                  await markReadyMutation.mutateAsync({ requestId: request.id, markedBy: userProfile.user_id });
+                  playNotificationSound();
+                } catch (error) {
+                  console.error('Error al marcar como listo:', error);
+                }
+              }}
               onViewDetails={(request) => {
                 setSelectedRequest(request);
                 setDetailOpen(true);
