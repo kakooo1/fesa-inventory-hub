@@ -33,7 +33,7 @@ import fesaLogo from '@/assets/fesa-logo.png';
 import fesaIcon from '@/assets/fesa-icon.png';
 
 const ROLE_LABELS: Record<string, string> = {
-  admin: 'Administrador', secretaria: 'Secretaria', supervisor: 'Supervisor', technician: 'Técnico', bodeguero: 'Bodeguero',
+  admin: 'Administrador', secretaria: 'Secretaria', supervisor: 'Supervisor', technician: 'Técnico', bodeguero: 'Bodeguero', pantalla: 'Pantalla',
 };
 
 const navigation = [
