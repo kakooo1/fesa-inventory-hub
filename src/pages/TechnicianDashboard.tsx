@@ -25,7 +25,7 @@ export default function TechnicianDashboard() {
           <div>
             <h3 className="font-semibold text-blue-900 mb-1">¿Cómo funciona?</h3>
             <ol className="text-base text-blue-900 space-y-1 list-decimal list-inside">
-              <li>Pulsa “Pedir materiales” (se gastan) o “Pedir herramientas” (se devuelven), busca lo que necesitas y envía la solicitud.</li>
+              <li>Pulsa “Pedir materiales” (se gastan) o “Pedir herramientas” (préstamo o cambio), busca lo que necesitas y envía la solicitud.</li>
               <li>Tu jefe la aprueba y el bodeguero la prepara. Te llegará un aviso.</li>
               <li>Cuando diga “¡Lista para retirar!”, pasa a bodega y firma la entrega.</li>
               <li>Si te prestaron herramientas, devuélvelas antes de la fecha indicada.</li>
