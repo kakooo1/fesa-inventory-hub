@@ -47,6 +47,8 @@ export interface Vehicle {
   model: string;
   year: number;
   current_km: number;
+  vehicle_type?: 'vehicle' | 'alzahombre' | 'yale' | 'otro';
+  meter_unit?: 'km' | 'hrs';
   status: 'ok' | 'maintenance' | 'inactive';
   assigned_to: string | null;
   last_maintenance: string | null;
@@ -896,6 +898,40 @@ export function useCreateMaterialRequest() {
     },
     onError: (error) => {
       toast.error('Error al crear solicitud: ' + error.message);
+    },
+  });
+}
+
+/** Corrige una solicitud que sigue pendiente (productos, cantidades, fechas, tarea, notas). */
+export function useEditMaterialRequest() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (p: {
+      request_id: string;
+      items: Array<{ material_id: string; quantity_requested: number; notes?: string }>;
+      notes?: string;
+      needed_by?: string | null;
+      expected_return?: string | null;
+      task_number?: string | null;
+    }) => {
+      const { error } = await (supabase as any).rpc('edit_material_request', {
+        p_request_id: p.request_id,
+        p_items: p.items.map(i => ({ material_id: i.material_id, quantity_requested: i.quantity_requested, notes: i.notes ?? '' })),
+        p_notes: p.notes ?? '',
+        p_needed_by: p.needed_by || null,
+        p_expected_return: p.expected_return || null,
+        p_task_number: p.task_number ?? '',
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['material-requests'] });
+      queryClient.invalidateQueries({ queryKey: ['material-request'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      toast.success('Solicitud modificada');
+    },
+    onError: (error) => {
+      toast.error('No se pudo modificar: ' + error.message);
     },
   });
 }
