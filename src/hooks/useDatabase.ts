@@ -87,12 +87,12 @@ export interface Profile {
 export interface UserRole {
   id: string;
   user_id: string;
-  role: 'admin' | 'supervisor' | 'technician' | 'bodeguero' | 'secretaria';
+  role: 'admin' | 'supervisor' | 'technician' | 'bodeguero' | 'secretaria' | 'pantalla';
 }
 
 
 // ============ ALERTAS (helpers) ============
-type AppRole = 'admin' | 'supervisor' | 'technician' | 'bodeguero' | 'secretaria';
+type AppRole = 'admin' | 'supervisor' | 'technician' | 'bodeguero' | 'secretaria' | 'pantalla';
 interface AlertInput {
   title: string;
   description: string;
@@ -553,7 +553,7 @@ export function useProfiles() {
         const userRole = roles.find(r => r.user_id === profile.user_id);
         return {
           ...profile,
-          role: (userRole?.role as 'admin' | 'supervisor' | 'technician' | 'bodeguero' | 'secretaria') || 'technician',
+          role: (userRole?.role as 'admin' | 'supervisor' | 'technician' | 'bodeguero' | 'secretaria' | 'pantalla') || 'technician',
         };
       });
     },
@@ -623,7 +623,7 @@ export function useUpdateProfile() {
 export function useUpdateUserRole() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ userId, role }: { userId: string; role: 'admin' | 'supervisor' | 'technician' | 'bodeguero' | 'secretaria' }) => {
+    mutationFn: async ({ userId, role }: { userId: string; role: 'admin' | 'supervisor' | 'technician' | 'bodeguero' | 'secretaria' | 'pantalla' }) => {
       // Delete existing role(s) for this user
       const { error: deleteError } = await supabase
         .from('user_roles')
@@ -674,7 +674,7 @@ export function useDeleteUser() {
 export function useCreateUser() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ username, email, password, name, role }: { username: string; email?: string; password: string; name: string; role: 'admin' | 'supervisor' | 'technician' | 'bodeguero' | 'secretaria' }) => {
+    mutationFn: async ({ username, email, password, name, role }: { username: string; email?: string; password: string; name: string; role: 'admin' | 'supervisor' | 'technician' | 'bodeguero' | 'secretaria' | 'pantalla' }) => {
       // La creación de usuarios requiere la service role key, que nunca debe ir en el navegador.
       // Se delega a la Cloudflare Pages Function /api/create-user.
       const { data: { session } } = await supabase.auth.getSession();
@@ -1138,7 +1138,7 @@ export function useDispatchMaterialRequest() {
 // ============ NOTIFICATIONS ============
 export interface Notification {
   id: string;
-  recipient_role: 'admin' | 'supervisor' | 'technician' | 'bodeguero' | 'secretaria';
+  recipient_role: 'admin' | 'supervisor' | 'technician' | 'bodeguero' | 'secretaria' | 'pantalla';
   recipient_id: string | null;
   title: string;
   message: string;
