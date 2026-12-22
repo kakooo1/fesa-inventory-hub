@@ -10,6 +10,7 @@ import {
   CommandList,
 } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
+import { useAuth } from '@/contexts/AuthContext';
 import type { InventoryItem } from '@/hooks/useDatabase';
 
 const CATEGORY_LABELS: Record<InventoryItem['category'], string> = {
@@ -36,6 +37,7 @@ interface MaterialPickerProps {
 
 /** Selector con buscador: se escribe parte del nombre y aparecen las coincidencias. */
 export function MaterialPicker({ items, value, onChange, takenIds = [], placeholder = 'Buscar material…' }: MaterialPickerProps) {
+  const { userProfile } = useAuth();
   const [open, setOpen] = useState(false);
   const [cat, setCat] = useState<'all' | InventoryItem['category']>('all');
   const selected = items.find(i => i.id === value);
@@ -94,6 +96,7 @@ export function MaterialPicker({ items, value, onChange, takenIds = [], placehol
                 {list.map(item => {
                   const taken = takenIds.includes(item.id) && item.id !== value;
                   const noStock = item.available_quantity <= 0;
+                  const hideQty = userProfile?.role === 'technician';
                   return (
                     <CommandItem
                       key={item.id}
@@ -110,8 +113,8 @@ export function MaterialPicker({ items, value, onChange, takenIds = [], placehol
                       {(item.returnable || item.category === 'tool') && (
                         <span className="ml-2 shrink-0 rounded-full bg-blue-100 text-blue-800 text-[10px] px-1.5 py-0.5">se devuelve</span>
                       )}
-                      <span className={cn('ml-2 shrink-0 text-xs', noStock ? 'text-red-600' : 'text-muted-foreground')}>
-                        {taken ? 'ya agregado' : noStock ? 'sin stock' : `${item.available_quantity} ${item.unit}`}
+                      <span className={cn('ml-2 shrink-0 text-xs', noStock ? 'text-red-600' : hideQty ? 'text-green-700 font-medium' : 'text-muted-foreground')}>
+                        {taken ? 'ya agregado' : noStock ? 'sin stock' : hideQty ? 'en stock' : `${item.available_quantity} ${item.unit}`}
                       </span>
                     </CommandItem>
                   );
