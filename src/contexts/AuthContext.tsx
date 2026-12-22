@@ -12,7 +12,7 @@ interface AuthContextType {
     name: string;
     email: string;
     username?: string | null;
-    role: 'admin' | 'supervisor' | 'technician' | 'bodeguero' | 'secretaria';
+    role: 'admin' | 'supervisor' | 'technician' | 'bodeguero' | 'secretaria' | 'pantalla';
     active: boolean;
   } | null;
   loading: boolean;
@@ -53,7 +53,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       setUserProfile({
         ...profile,
-        role: (roleData?.role as 'admin' | 'supervisor' | 'technician' | 'bodeguero' | 'secretaria') || 'technician',
+        role: (roleData?.role as 'admin' | 'supervisor' | 'technician' | 'bodeguero' | 'secretaria' | 'pantalla') || 'technician',
       });
     } catch (error) {
       console.error('Error fetching profile:', error);
