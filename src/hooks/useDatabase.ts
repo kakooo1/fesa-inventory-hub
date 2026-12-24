@@ -729,6 +729,10 @@ export interface MaterialRequest {
   receiver_name?: string | null;
   receiver_signature?: string | null;
   deliverer_signature?: string | null;
+  /** Comentario del jefe o la secretaria, aparte de las notas de quien pide. */
+  admin_comment?: string | null;
+  admin_comment_by?: string | null;
+  admin_comment_at?: string | null;
   notes: string | null;
   created_at: string;
   updated_at: string;
@@ -940,6 +944,33 @@ export function useEditMaterialRequest() {
   });
 }
 
+/** Guarda el comentario que va junto con la aprobación o el rechazo. Devuelve el texto para el aviso. */
+async function saveRequestComment(requestId: string, comment?: string): Promise<string> {
+  const text = comment?.trim();
+  if (!text) return '';
+  const { error } = await supabase.rpc('comment_material_request' as never, { p_request_id: requestId, p_comment: text, p_notify: false } as never);
+  if (error) throw error;
+  return ` Comentario: “${text}”`;
+}
+
+/** Comentario del jefe en cualquier momento; avisa a quien pidió. */
+export function useCommentMaterialRequest() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ requestId, comment }: { requestId: string; comment: string }) => {
+      const { error } = await supabase.rpc('comment_material_request' as never, { p_request_id: requestId, p_comment: comment, p_notify: true } as never);
+      if (error) throw error;
+    },
+    onSuccess: (_d, v) => {
+      queryClient.invalidateQueries({ queryKey: ['material-requests'] });
+      toast.success(v.comment.trim() ? 'Comentario enviado' : 'Comentario borrado');
+    },
+    onError: (error) => {
+      toast.error('No se pudo guardar el comentario: ' + error.message);
+    },
+  });
+}
+
 export function useApproveMaterialRequest() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -947,11 +978,15 @@ export function useApproveMaterialRequest() {
       requestId,
       approvedBy,
       partialApprovals,
+      comment,
     }: {
       requestId: string;
       approvedBy: string;
+      comment?: string;
       partialApprovals?: Array<{ itemId: string; quantity: number }>;
     }) => {
+      const said = await saveRequestComment(requestId, comment);
+
       // Get request with items including inventory details
       const { data: request, error: requestError } = await supabase
         .from('material_requests')
@@ -1026,7 +1061,7 @@ export function useApproveMaterialRequest() {
       });
       await notifyUser(request.requester_id, {
         title: 'Tu solicitud fue aprobada',
-        description: 'El bodeguero está preparando tus materiales. Te avisaremos cuando estén listos para retiro.',
+        description: 'El bodeguero está preparando tus materiales. Te avisaremos cuando estén listos para retiro.' + said,
         requestId,
         createdBy: approvedBy,
       });
@@ -1050,7 +1085,8 @@ export function useApproveMaterialRequest() {
 export function useRejectMaterialRequest() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async ({ requestId, rejectedBy }: { requestId: string; rejectedBy: string }) => {
+    mutationFn: async ({ requestId, rejectedBy, comment }: { requestId: string; rejectedBy: string; comment?: string }) => {
+      const said = await saveRequestComment(requestId, comment);
       const { data, error } = await supabase
         .from('material_requests')
         .update({
@@ -1065,7 +1101,7 @@ export function useRejectMaterialRequest() {
       if (error) throw error;
       await notifyUser(data.requester_id, {
         title: 'Tu solicitud fue rechazada',
-        description: `La solicitud ${await reqLabel(requestId)} no fue aprobada. Consulta con tu jefe.`,
+        description: `La solicitud ${await reqLabel(requestId)} no fue aprobada.${said || ' Consulta con tu jefe.'}`,
         requestId,
         createdBy: rejectedBy,
       });
