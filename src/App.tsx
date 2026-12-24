@@ -25,6 +25,7 @@ import FuelPage from "./pages/Fuel";
 import FuelRequestPage from "./pages/FuelRequest";
 import UsersPage from "./pages/Users";
 import Login from "./pages/Login";
+import Surplus from "./pages/Surplus";
 import Pantalla from "./pages/Pantalla";
 import NotFound from "./pages/NotFound";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -98,6 +99,14 @@ function AppRoutes() {
         element={
           <ProtectedRoute allowedRoles={['pantalla', 'admin', 'secretaria', 'bodeguero', 'supervisor']}>
             <Pantalla />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/devoluciones"
+        element={
+          <ProtectedRoute allowedRoles={['admin', 'secretaria', 'bodeguero']}>
+            <Surplus />
           </ProtectedRoute>
         }
       />
