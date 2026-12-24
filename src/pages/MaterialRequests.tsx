@@ -34,6 +34,9 @@ export default function MaterialRequests() {
   // El menú de la izquierda ("Pedir materiales" / "Pedir herramientas") abre el formulario directo
   const [searchParams, setSearchParams] = useSearchParams();
   const nuevo = searchParams.get('nuevo');
+  // Los accesos rápidos de bodega abren directo una pestaña (?tab=listos)
+  const tabParam = searchParams.get('tab');
+  useEffect(() => { if (tabParam) setActiveTab(tabParam); }, [tabParam]);
   const canCreate = userProfile?.role === 'technician' || userProfile?.role === 'supervisor';
   useEffect(() => {
     if (!nuevo) return;
@@ -304,11 +307,12 @@ export default function MaterialRequests() {
 
   // ============ ADMIN VIEW ============
   if (isAdmin) {
-    const handleApprove = async (request: MaterialRequestWithItems) => {
+    const handleApprove = async (request: MaterialRequestWithItems, comment?: string) => {
       try {
         await approveMutation.mutateAsync({
           requestId: request.id,
           approvedBy: userProfile.user_id,
+          comment,
         });
         playNotificationSound();
         setDetailOpen(false);
@@ -318,11 +322,12 @@ export default function MaterialRequests() {
       }
     };
 
-    const handleReject = async (request: MaterialRequestWithItems) => {
+    const handleReject = async (request: MaterialRequestWithItems, comment?: string) => {
       try {
         await rejectMutation.mutateAsync({
           requestId: request.id,
           rejectedBy: userProfile.user_id,
+          comment,
         });
         playNotificationSound();
         setDetailOpen(false);
@@ -433,8 +438,8 @@ export default function MaterialRequests() {
           request={selectedRequest}
           open={detailOpen}
           onOpenChange={setDetailOpen}
-          onApprove={() => selectedRequest && handleApprove(selectedRequest)}
-          onReject={() => selectedRequest && handleReject(selectedRequest)}
+          onApprove={(comment) => selectedRequest && handleApprove(selectedRequest, comment)}
+          onReject={(comment) => selectedRequest && handleReject(selectedRequest, comment)}
           isLoading={approveMutation.isPending || rejectMutation.isPending}
           showApprovalButtons={selectedRequest?.status === 'pending'}
         />
@@ -471,7 +476,7 @@ export default function MaterialRequests() {
           description="Prepara las solicitudes aprobadas y registra la entrega con firma"
         />
 
-        <Tabs value={activeTab} onValueChange={setActiveTab} className="mt-6">
+        <Tabs value={['aprobadas', 'listos', 'entregadas'].includes(activeTab) ? activeTab : 'aprobadas'} onValueChange={setActiveTab} className="mt-6">
           <TabsList>
             <TabsTrigger value="aprobadas">Por Marcar</TabsTrigger>
             <TabsTrigger value="listos">Listo para Entregar</TabsTrigger>
