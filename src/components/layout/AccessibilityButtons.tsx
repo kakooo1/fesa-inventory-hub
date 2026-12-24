@@ -25,6 +25,14 @@ const HELP: Record<string, Help> = {
       'Pulsa “Enviar solicitud”. Te avisaremos cuando la aprueben y cuando esté lista.',
     ],
   },
+  '/devoluciones': {
+    title: 'Recibir sobrantes',
+    steps: [
+      'Arriba salen los trabajadores que avisaron. Si no avisó, búscalo por nombre o por N° de solicitud.',
+      'Pulsa “Recibir sobrante”, cuenta lo que te entrega y anota la cantidad.',
+      'Pulsa “Confirmar y subir al stock”. Lo que no volvió queda como usado.',
+    ],
+  },
   '/fuel-request': {
     title: 'Pedir petróleo',
     steps: [
