@@ -169,12 +169,12 @@ export function RelbaseExport() {
         'Código': (v.it?.relbase?.['Código'] as string) || 'SIN CÓDIGO',
         'Producto': v.r.product,
         'Categoría': String(v.it?.relbase?.['Categoría'] ?? v.r.subcategory ?? CAT_LABEL[v.r.category] ?? v.r.category),
-        'Cantidad que salió': round3(v.qty),
+        'Cantidad que salió (negativo = volvió)': round3(v.qty),
         'Unidad': v.r.unit || '',
         'Stock que debe quedar en Relbase': v.it ? round3(v.it.available_quantity) : '',
       })).sort((a, b) => a['Categoría'].localeCompare(b['Categoría']) || a['Producto'].localeCompare(b['Producto']));
       const s2 = XLSX.utils.json_to_sheet(resumen);
-      s2['!cols'] = [{ wch: 14 }, { wch: 48 }, { wch: 20 }, { wch: 18 }, { wch: 10 }, { wch: 30 }];
+      s2['!cols'] = [{ wch: 14 }, { wch: 48 }, { wch: 20 }, { wch: 36 }, { wch: 10 }, { wch: 30 }];
       XLSX.utils.book_append_sheet(wb, s2, 'Salidas');
       const s3 = XLSX.utils.json_to_sheet(rows.map(r => ({
         'Fecha': format(new Date(r.moved_at), 'dd-MM-yyyy HH:mm', { locale: es }), 'Origen': r.source, 'Referencia': r.ref || '', 'Persona': r.person || '',
