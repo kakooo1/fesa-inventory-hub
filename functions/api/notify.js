@@ -7,6 +7,7 @@ const json = (obj, status = 200) => new Response(JSON.stringify(obj), { status, 
 // Misma regla que usa la página al tocar un aviso (src/lib/notificationLink.ts)
 function destFor(n, role) {
   const staff = role === 'admin' || role === 'secretaria' || role === 'bodeguero';
+  if (staff && n.title === 'Sobrante por recibir') return '/devoluciones';
   if (n.material_request_id || n.notification_type === 'material_request') return '/material-requests';
   if (n.leave_request_id || n.notification_type === 'leave') return '/leave';
   if (n.notification_type === 'fuel') {
