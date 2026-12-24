@@ -154,6 +154,11 @@ export function MyRequestsPanel({ hideActions = false }: { hideActions?: boolean
                       {info.title}
                     </span>
                     <p className="mt-2 text-base leading-snug">{info.message}</p>
+                    {r.admin_comment && (
+                      <p className="mt-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-base text-blue-950 whitespace-pre-wrap break-words">
+                        <strong>{r.admin_comment_by?.trim() || 'Administración'}:</strong> {r.admin_comment}
+                      </p>
+                    )}
                     <p className="mt-2 text-sm text-muted-foreground">
                       <span className="font-medium text-foreground">Pediste:</span> {itemsSummary(r)}
                     </p>

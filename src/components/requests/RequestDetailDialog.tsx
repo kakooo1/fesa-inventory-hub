@@ -9,11 +9,14 @@ import {
 } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Check, X, RotateCcw, FileDown, Loader2, Pencil } from 'lucide-react';
+import { Check, X, RotateCcw, Undo2, MessageSquare, FileDown, Loader2, Pencil } from 'lucide-react';
 import { MaterialRequestForm } from './MaterialRequestForm';
-import { useState } from 'react';
-import { MaterialRequestWithItems, useRequestLoans } from '@/hooks/useDatabase';
+import { useEffect, useState } from 'react';
+import { Textarea } from '@/components/ui/textarea';
+import { MaterialRequestWithItems, useCommentMaterialRequest, useRequestLoans } from '@/hooks/useDatabase';
 import { ReturnLoanDialog, fmtQty } from './ReturnLoanDialog';
+import { SurplusDialog } from './SurplusDialog';
+import { surplusOf, useRequestReturns } from '@/hooks/useSurplus';
 import { useAuth } from '@/contexts/AuthContext';
 import { getReturnState } from './requestReturnState';
 import { downloadReceiptForRequest } from './receiptFromRequest';
@@ -24,8 +27,9 @@ interface RequestDetailDialogProps {
   request: MaterialRequestWithItems | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onApprove?: () => void;
-  onReject?: () => void;
+  /** Reciben el comentario del jefe, si escribió uno. */
+  onApprove?: (comment?: string) => void;
+  onReject?: (comment?: string) => void;
   onDispatch?: () => void;
   isLoading?: boolean;
   showApprovalButtons?: boolean;
@@ -49,8 +53,40 @@ export const RequestDetailDialog: React.FC<RequestDetailDialogProps> = ({
   const canMarkReturned = (userProfile?.role === 'admin' || userProfile?.role === 'secretaria') || userProfile?.role === 'bodeguero';
   const [downloading, setDownloading] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
+  const [surplusOpen, setSurplusOpen] = useState(false);
+  const { data: returns = [] } = useRequestReturns(open && request?.status === 'returned' ? request.id : null);
+
+  // Comentario del jefe: al decidir va junto con el aviso; después se puede agregar o corregir
+  const isBoss = userProfile?.role === 'admin' || userProfile?.role === 'secretaria';
+  const commentMutation = useCommentMaterialRequest();
+  const [comment, setComment] = useState('');
+  const [saved, setSaved] = useState<string | null>(null);
+  const [commenting, setCommenting] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    setComment(request?.admin_comment || '');
+    setSaved(request?.admin_comment || null);
+    setCommenting(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, request?.id]);
 
   if (!request) return null;
+
+  const deciding = showApprovalButtons && request.status === 'pending';
+  const sendComment = async () => {
+    try {
+      await commentMutation.mutateAsync({ requestId: request.id, comment });
+      setSaved(comment.trim() || null);
+      setCommenting(false);
+    } catch { /* el aviso de error ya se mostró */ }
+  };
+
+  // Sobrante: solo lo entregado que no es préstamo y aún puede volver
+  const surplus = (item: NonNullable<MaterialRequestWithItems['material_request_items']>[number]) =>
+    surplusOf(item.id, Number(item.quantity_approved ?? item.quantity_requested), returns);
+  const canSurplus = request.status === 'returned' && !!userProfile
+    && (canMarkReturned || userProfile.user_id === request.requester_id)
+    && (request.material_request_items || []).some(i => !loans.some(l => l.item_id === i.material_id) && surplus(i).max > 0);
 
   const fmtDay = (d?: string | null) =>
     d ? format(new Date(`${d}T12:00:00`), 'dd/MM/yyyy', { locale: es }) : 'Sin fecha';
@@ -155,6 +191,16 @@ export const RequestDetailDialog: React.FC<RequestDetailDialogProps> = ({
                             {request.status === 'returned' && (item.old_tool_received ? ' · entregó la gastada' : ' · no entregó la gastada')}
                           </span>
                         )}
+                        {request.status === 'returned' && surplus(item).back > 0 && (
+                          <span className="block text-sm font-medium text-green-800">
+                            Devolvió {fmtQty(surplus(item).back)} · usado {fmtQty(surplus(item).max)}
+                          </span>
+                        )}
+                        {request.status === 'returned' && surplus(item).pending > 0 && (
+                          <span className="block text-sm font-medium text-amber-800">
+                            Avisó que devuelve {fmtQty(surplus(item).pending)}: falta que bodega lo reciba
+                          </span>
+                        )}
                       </td>
                       <td className="px-3 py-2 text-center font-medium">
                         {item.quantity_requested}
@@ -242,6 +288,42 @@ export const RequestDetailDialog: React.FC<RequestDetailDialogProps> = ({
             </div>
           )}
 
+          {/* Comentario del jefe */}
+          {saved && !commenting && !deciding && (
+            <div>
+              <h3 className="font-semibold mb-2">Comentario de {((saved === request.admin_comment ? request.admin_comment_by : userProfile?.name) || 'administración').trim()}</h3>
+              <p className="p-3 rounded-lg border border-blue-200 bg-blue-50 text-blue-950 whitespace-pre-wrap break-words">{saved}</p>
+            </div>
+          )}
+          {isBoss && (deciding || commenting) && (
+            <div>
+              <label htmlFor="admin-comment" className="block font-semibold mb-2">
+                Comentario para {(request as unknown as { profiles?: { name?: string } }).profiles?.name?.trim() || 'quien pidió'} (opcional)
+              </label>
+              <Textarea
+                id="admin-comment"
+                rows={3}
+                maxLength={500}
+                value={comment}
+                onChange={(e) => setComment(e.target.value)}
+                placeholder="Ej: Te la acepté, pero trata de ocupar bien el material."
+              />
+              {deciding ? (
+                <p className="text-sm text-muted-foreground mt-1">Le llega junto con el aviso de aprobada o rechazada.</p>
+              ) : (
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <Button size="sm" onClick={sendComment} disabled={commentMutation.isPending || comment.trim() === (saved || '')}>Enviar comentario</Button>
+                  <Button size="sm" variant="outline" onClick={() => { setComment(saved || ''); setCommenting(false); }}>Cancelar</Button>
+                </div>
+              )}
+            </div>
+          )}
+          {isBoss && !deciding && !commenting && (
+            <Button variant="outline" size="sm" className="gap-2" onClick={() => setCommenting(true)}>
+              <MessageSquare className="h-4 w-4" /> {saved ? 'Cambiar comentario' : 'Agregar comentario'}
+            </Button>
+          )}
+
           {/* Actions */}
           <div className="flex flex-wrap justify-end gap-2 pt-4 border-t">
             {request.status === 'returned' && (
@@ -266,6 +348,13 @@ export const RequestDetailDialog: React.FC<RequestDetailDialogProps> = ({
               </Button>
             )}
 
+            {canSurplus && (
+              <Button className="gap-2" onClick={() => setSurplusOpen(true)}>
+                <Undo2 className="h-4 w-4" />
+                {canMarkReturned ? 'Recibir sobrante' : 'Devolver sobrante'}
+              </Button>
+            )}
+
             {request.status === 'pending' && userProfile && (userProfile.user_id === request.requester_id || ['admin', 'secretaria', 'bodeguero'].includes(userProfile.role)) && (
               <Button variant="outline" className="gap-2 mr-auto" onClick={() => setEditOpen(true)}>
                 <Pencil className="h-4 w-4" />
@@ -277,7 +366,7 @@ export const RequestDetailDialog: React.FC<RequestDetailDialogProps> = ({
               <>
                 <Button
                   variant="destructive"
-                  onClick={onReject}
+                  onClick={() => onReject?.(comment)}
                   disabled={isLoading}
                   className="gap-2"
                 >
@@ -285,7 +374,7 @@ export const RequestDetailDialog: React.FC<RequestDetailDialogProps> = ({
                   Rechazar
                 </Button>
                 <Button
-                  onClick={onApprove}
+                  onClick={() => onApprove?.(comment)}
                   disabled={isLoading}
                   className="gap-2"
                 >
@@ -325,6 +414,7 @@ export const RequestDetailDialog: React.FC<RequestDetailDialogProps> = ({
         mode={(request.material_request_items || []).some(i => i.inventory_items?.category === 'tool' || i.inventory_items?.returnable) ? 'tool' : 'material'}
         onSuccess={() => onOpenChange(false)}
       />
+      <SurplusDialog request={request} open={surplusOpen} onOpenChange={setSurplusOpen} receive={canMarkReturned} />
       <ReturnLoanDialog loan={returning} open={!!returning} onOpenChange={(o) => !o && setReturning(null)} />
     </Dialog>
   );
