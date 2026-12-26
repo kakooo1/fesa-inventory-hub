@@ -9,12 +9,14 @@ import {
 } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Check, X, RotateCcw, Undo2, MessageSquare, FileDown, Loader2, Pencil } from 'lucide-react';
+import { Check, X, RotateCcw, Undo2, Scale, MessageSquare, FileDown, Loader2, Pencil } from 'lucide-react';
 import { MaterialRequestForm } from './MaterialRequestForm';
 import { useEffect, useState } from 'react';
 import { Textarea } from '@/components/ui/textarea';
 import { MaterialRequestWithItems, useCommentMaterialRequest, useRequestLoans } from '@/hooks/useDatabase';
 import { ReturnLoanDialog, fmtQty } from './ReturnLoanDialog';
+import { WeighDialog } from './WeighDialog';
+import { cylinderOut, isRefrigerant } from '@/lib/refrigerant';
 import { SurplusDialog } from './SurplusDialog';
 import { surplusOf, useRequestReturns } from '@/hooks/useSurplus';
 import { useAuth } from '@/contexts/AuthContext';
@@ -54,6 +56,7 @@ export const RequestDetailDialog: React.FC<RequestDetailDialogProps> = ({
   const [downloading, setDownloading] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [surplusOpen, setSurplusOpen] = useState(false);
+  const [weighOpen, setWeighOpen] = useState(false);
   const { data: returns = [] } = useRequestReturns(open && request?.status === 'returned' ? request.id : null);
 
   // Comentario del jefe: al decidir va junto con el aviso; después se puede agregar o corregir
@@ -86,7 +89,7 @@ export const RequestDetailDialog: React.FC<RequestDetailDialogProps> = ({
     surplusOf(item.id, Number(item.quantity_approved ?? item.quantity_requested), returns);
   const canSurplus = request.status === 'returned' && !!userProfile
     && (canMarkReturned || userProfile.user_id === request.requester_id)
-    && (request.material_request_items || []).some(i => !loans.some(l => l.item_id === i.material_id) && surplus(i).max > 0);
+    && (request.material_request_items || []).some(i => i.weight_out == null && !loans.some(l => l.item_id === i.material_id) && surplus(i).max > 0);
 
   const fmtDay = (d?: string | null) =>
     d ? format(new Date(`${d}T12:00:00`), 'dd/MM/yyyy', { locale: es }) : 'Sin fecha';
@@ -191,6 +194,13 @@ export const RequestDetailDialog: React.FC<RequestDetailDialogProps> = ({
                             {request.status === 'returned' && (item.old_tool_received ? ' · entregó la gastada' : ' · no entregó la gastada')}
                           </span>
                         )}
+                        {item.weight_out != null && (
+                          <span className={`block text-sm font-medium ${cylinderOut(item) ? 'text-amber-800' : 'text-green-800'}`}>
+                            Bombona salió con {fmtQty(item.weight_out)} kg
+                            {cylinderOut(item) ? ': falta que vuelva para pesarla'
+                              : `${item.weight_in != null ? ` · volvió con ${fmtQty(item.weight_in)} kg` : ' · no volvió'} · usado ${fmtQty(item.used_kg)} kg`}
+                          </span>
+                        )}
                         {request.status === 'returned' && surplus(item).back > 0 && (
                           <span className="block text-sm font-medium text-green-800">
                             Devolvió {fmtQty(surplus(item).back)} · usado {fmtQty(surplus(item).max)}
@@ -203,10 +213,10 @@ export const RequestDetailDialog: React.FC<RequestDetailDialogProps> = ({
                         )}
                       </td>
                       <td className="px-3 py-2 text-center font-medium">
-                        {item.quantity_requested}
+                        {fmtQty(item.quantity_requested)}{isRefrigerant(item.inventory_items?.name) && ' kg'}
                       </td>
                       <td className="px-3 py-2 text-center">
-                        {item.quantity_approved !== null ? item.quantity_approved : '-'}
+                        {item.quantity_approved !== null ? `${fmtQty(item.quantity_approved)}${isRefrigerant(item.inventory_items?.name) ? ' kg' : ''}` : '-'}
                       </td>
                     </tr>
                   ))}
@@ -348,6 +358,12 @@ export const RequestDetailDialog: React.FC<RequestDetailDialogProps> = ({
               </Button>
             )}
 
+            {canMarkReturned && request.status === 'returned' && (request.material_request_items || []).some(cylinderOut) && (
+              <Button className="gap-2" onClick={() => setWeighOpen(true)}>
+                <Scale className="h-4 w-4" /> Pesar bombona
+              </Button>
+            )}
+
             {canSurplus && (
               <Button className="gap-2" onClick={() => setSurplusOpen(true)}>
                 <Undo2 className="h-4 w-4" />
@@ -414,6 +430,7 @@ export const RequestDetailDialog: React.FC<RequestDetailDialogProps> = ({
         mode={(request.material_request_items || []).some(i => i.inventory_items?.category === 'tool' || i.inventory_items?.returnable) ? 'tool' : 'material'}
         onSuccess={() => onOpenChange(false)}
       />
+      <WeighDialog request={request} open={weighOpen} onOpenChange={setWeighOpen} onSaved={() => onOpenChange(false)} />
       <SurplusDialog request={request} open={surplusOpen} onOpenChange={setSurplusOpen} receive={canMarkReturned} />
       <ReturnLoanDialog loan={returning} open={!!returning} onOpenChange={(o) => !o && setReturning(null)} />
     </Dialog>

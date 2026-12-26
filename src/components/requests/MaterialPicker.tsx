@@ -10,6 +10,7 @@ import {
   CommandList,
 } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
+import { isRefrigerant } from '@/lib/refrigerant';
 import { useAuth } from '@/contexts/AuthContext';
 import type { InventoryItem } from '@/hooks/useDatabase';
 
@@ -114,7 +115,7 @@ export function MaterialPicker({ items, value, onChange, takenIds = [], placehol
                         <span className="ml-2 shrink-0 rounded-full bg-blue-100 text-blue-800 text-[10px] px-1.5 py-0.5">se devuelve</span>
                       )}
                       <span className={cn('ml-2 shrink-0 text-xs', noStock ? 'text-red-600' : hideQty ? 'text-green-700 font-medium' : 'text-muted-foreground')}>
-                        {taken ? 'ya agregado' : noStock ? 'sin stock' : hideQty ? 'en stock' : `${item.available_quantity} ${item.unit}`}
+                        {taken ? 'ya agregado' : noStock ? 'sin stock' : hideQty ? 'en stock' : `${item.available_quantity.toLocaleString('es-CL', { maximumFractionDigits: 3 })} ${isRefrigerant(item.name) ? 'kg' : item.unit}`}
                       </span>
                     </CommandItem>
                   );

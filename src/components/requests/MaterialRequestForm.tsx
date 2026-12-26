@@ -4,6 +4,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { MaterialPicker } from './MaterialPicker';
+import { KiloInput } from './KiloInput';
+import { isRefrigerant } from '@/lib/refrigerant';
 import { LoanOrExchange } from './LoanOrExchange';
 import { Plus, Trash2, Check } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -51,6 +53,7 @@ export const MaterialRequestForm: React.FC<MaterialRequestFormProps> = ({
   const { data: allItems = [] } = useInventoryItems();
   const isTool = mode === 'tool';
   const materials = allItems.filter(m => (m.category === 'tool' || m.returnable) === isTool);
+  const isGas = (item: RequestItem) => isRefrigerant(allItems.find(m => m.id === item.material_id)?.name);
   const createRequest = useCreateMaterialRequest();
   const editRequest = useEditMaterialRequest();
 
@@ -91,7 +94,11 @@ export const MaterialRequestForm: React.FC<MaterialRequestFormProps> = ({
       alert('Busca y elige al menos un material');
       return;
     }
-    if (chosen.some(item => item.quantity_requested <= 0)) {
+    if (chosen.some(item => isGas(item) && !(item.quantity_requested > 0))) {
+      alert('Anota cuántos kilos de refrigerante necesitas. Por ejemplo: 2,5');
+      return;
+    }
+    if (chosen.some(item => !isGas(item) && !(item.quantity_requested >= 1))) {
       alert('La cantidad debe ser 1 o más');
       return;
     }
@@ -197,12 +204,24 @@ export const MaterialRequestForm: React.FC<MaterialRequestFormProps> = ({
                       <MaterialPicker
                         items={materials}
                         value={item.material_id}
-                        onChange={(id) => updateItem(index, { material_id: id })}
+                        onChange={(id) => updateItem(index, {
+                          material_id: id,
+                          // Al pasar de refrigerante (decimales) a otra cosa, volver a un entero
+                          ...(isGas(item) && !isGas({ ...item, material_id: id }) ? { quantity_requested: Math.max(1, Math.round(item.quantity_requested) || 1) } : {}),
+                        })}
                         takenIds={items.map(i => i.material_id).filter(Boolean)}
                         placeholder={isTool ? 'Buscar herramienta…' : 'Buscar material…'}
                       />
                     </div>
-                    <div className="w-24">
+                    <div className={isGas(item) ? 'w-28' : 'w-24'}>
+                      {isGas(item) ? (
+                        <KiloInput
+                          key={`${editing?.id || 'nueva'}-${item.material_id}`}
+                          aria-label="Kilos"
+                          value={item.quantity_requested}
+                          onChange={(kg) => updateItem(index, { quantity_requested: kg })}
+                        />
+                      ) : (
                       <Input
                         type="number"
                         min={1}
@@ -212,6 +231,7 @@ export const MaterialRequestForm: React.FC<MaterialRequestFormProps> = ({
                         aria-label="Cantidad"
                         className="h-11 text-base"
                       />
+                      )}
                     </div>
                     <Button
                       type="button"
@@ -224,6 +244,11 @@ export const MaterialRequestForm: React.FC<MaterialRequestFormProps> = ({
                       <Trash2 className="h-4 w-4" />
                     </Button>
                   </div>
+                  {isGas(item) && (
+                    <p className="mt-1 rounded-lg bg-sky-50 border border-sky-200 px-3 py-2 text-sm text-sky-950">
+                      Anota los kilos que crees que vas a usar. Bodega pesa la bombona al salir y al volver.
+                    </p>
+                  )}
                   {isTool && (
                     <LoanOrExchange
                       value={!!item.is_exchange}
@@ -236,7 +261,7 @@ export const MaterialRequestForm: React.FC<MaterialRequestFormProps> = ({
               </div>
             )}
             <p className="text-sm text-muted-foreground">
-              {isTool ? 'Marca “Es cambio” si te la cambian por una gastada que tienes a cargo. Lleva la gastada a bodega.' : 'Los materiales se gastan: no hay que devolverlos.'}
+              {isTool ? 'Marca “Es cambio” si te la cambian por una gastada que tienes a cargo. Lleva la gastada a bodega.' : items.some(isGas) ? 'La bombona de refrigerante se devuelve a bodega para pesarla.' : 'Los materiales se gastan: no hay que devolverlos.'}
             </p>
           </div>
 

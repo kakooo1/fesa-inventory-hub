@@ -9,6 +9,10 @@ export interface ReceiptLine {
   /** Cambio por desgaste: no se devuelve. */
   isExchange?: boolean;
   oldReceived?: boolean;
+  /** Refrigerante: pesos de la bombona. */
+  weightOut?: number | null;
+  weightIn?: number | null;
+  usedKg?: number | null;
   /** Solo herramientas: fecha límite de devolución (ISO). */
   returnBy?: string | null;
 }
@@ -33,6 +37,7 @@ const fmtDateTime = (iso: string) =>
   new Date(iso).toLocaleString('es-CL', {
     day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit',
   });
+const kg = (n: number) => Number(n).toLocaleString('es-CL', { maximumFractionDigits: 3 });
 const fmtDay = (ymd: string) => fmtDate(`${ymd}T12:00:00`);
 
 async function loadImage(src: string): Promise<{ data: string; w: number; h: number } | null> {
@@ -129,8 +134,8 @@ export async function downloadDeliveryReceipt(d: ReceiptData) {
       y = M;
     }
     doc.text(nameLines, cols[0].x, y + 5.5);
-    doc.text(`${l.quantity} ${l.unit}`, cols[1].x, y + 5.5);
-    doc.text(l.isExchange ? 'Cambio' : l.isTool ? 'Préstamo' : 'Consumo', cols[2].x, y + 5.5);
+    doc.text(`${kg(l.quantity)} ${l.unit}`, cols[1].x, y + 5.5);
+    doc.text(l.weightOut != null ? 'Se pesa' : l.isExchange ? 'Cambio' : l.isTool ? 'Préstamo' : 'Consumo', cols[2].x, y + 5.5);
     doc.text(l.isTool && l.returnBy ? fmtDate(l.returnBy) : '-', cols[3].x, y + 5.5);
     y += rowH;
     doc.setDrawColor(226);
@@ -146,6 +151,11 @@ export async function downloadDeliveryReceipt(d: ReceiptData) {
     terms.push(
       'Las herramientas marcadas como préstamo deben devolverse a bodega en buen estado, a más tardar en la fecha indicada.'
     );
+  }
+  for (const l of d.lines.filter(x => x.weightOut != null)) {
+    terms.push(`${l.name}: la bombona salió pesando ${kg(l.weightOut as number)} kg` + (l.usedKg != null
+      ? `${l.weightIn != null ? `, volvió con ${kg(l.weightIn)} kg` : ', no volvió'} y se usaron ${kg(l.usedKg)} kg.`
+      : ' y debe volver a bodega para pesarla.'));
   }
   const swaps = d.lines.filter(l => l.isExchange);
   if (swaps.length) {

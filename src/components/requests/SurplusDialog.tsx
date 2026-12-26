@@ -30,7 +30,7 @@ export function SurplusDialog({ request, open, onOpenChange, receive }: SurplusD
 
   if (!request) return null;
   const rows = (request.material_request_items || [])
-    .filter(it => !loans.some(l => l.item_id === it.material_id))
+    .filter(it => it.weight_out == null && !loans.some(l => l.item_id === it.material_id))
     .map(it => {
       const delivered = Number(it.quantity_approved ?? it.quantity_requested);
       const s = surplusOf(it.id, delivered, returns);

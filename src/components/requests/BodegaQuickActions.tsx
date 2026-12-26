@@ -3,6 +3,7 @@ import { ClipboardList, Fuel, Hammer, PackageCheck, PackageSearch, Undo2 } from 
 import { cn } from '@/lib/utils';
 import { useLoans, useMaterialRequests } from '@/hooks/useDatabase';
 import { useFuelRequests } from '@/hooks/useFuel';
+import { cylinderOut } from '@/lib/refrigerant';
 import { usePendingReturns } from '@/hooks/useSurplus';
 
 /** Accesos rápidos del bodeguero: botones grandes con lo que tiene pendiente. */
@@ -15,7 +16,8 @@ export function BodegaQuickActions() {
   const actions = [
     { to: '/material-requests?tab=aprobadas', label: 'Preparar pedidos', hint: 'Aprobados por el jefe', Icon: ClipboardList, n: requests.filter(r => r.status === 'approved' && !r.ready_for_pickup).length },
     { to: '/material-requests?tab=listos', label: 'Entregar', hint: 'Con firma', Icon: PackageCheck, n: requests.filter(r => r.status === 'approved' && r.ready_for_pickup).length },
-    { to: '/devoluciones', label: 'Recibir sobrante', hint: 'Lo que no se ocupó', Icon: Undo2, n: new Set(returns.map(r => r.request_id)).size },
+    { to: '/devoluciones', label: 'Recibir sobrante', hint: 'Y pesar bombonas', Icon: Undo2,
+      n: new Set([...returns.map(r => r.request_id), ...requests.filter(r => r.status === 'returned' && r.material_request_items?.some(cylinderOut)).map(r => r.id)]).size },
     { to: '/loans', label: 'Herramientas prestadas', hint: 'Marcar devueltas', Icon: Hammer, n: loans.filter(l => !l.returned_at).length },
     { to: '/fuel', label: 'Cargar petróleo', hint: 'Pedidos de vehículos', Icon: Fuel, n: fuel.filter(f => f.status === 'pending').length },
     { to: '/materials', label: 'Ver stock', hint: 'Buscar un material', Icon: PackageSearch, n: 0 },

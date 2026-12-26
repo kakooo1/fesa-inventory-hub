@@ -22,9 +22,12 @@ export async function downloadReceiptForRequest(request: MaterialRequestWithItem
     .map(it => ({
       name: it.inventory_items?.name || 'Desconocido',
       quantity: it.quantity_approved ?? it.quantity_requested,
-      unit: it.inventory_items?.unit || '',
+      unit: it.weight_out != null ? 'kg' : it.inventory_items?.unit || '',
       isTool: it.inventory_items?.category === 'tool' || !!it.inventory_items?.returnable,
       isExchange: !!it.is_exchange,
+      weightOut: it.weight_out ?? null,
+      weightIn: it.weight_in ?? null,
+      usedKg: it.used_kg ?? null,
       oldReceived: !!it.old_tool_received,
       returnBy: dueByItem.get(it.material_id) ?? null,
     }))

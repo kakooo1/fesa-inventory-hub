@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLoans, useMaterialRequests, type MaterialRequestWithItems } from '@/hooks/useDatabase';
+import { cylinderOut } from '@/lib/refrigerant';
 import { MaterialRequestForm } from './MaterialRequestForm';
 import { useLeaveRequests } from '@/hooks/useLeave';
 import { useFuelRequests } from '@/hooks/useFuel';
@@ -61,6 +62,10 @@ function describe(
           message: `Debías devolver las herramientas el ${day(due)}. Llévalas a bodega lo antes posible.` }
       : { tone: 'out', step: 3, Icon: Undo2, title: 'Tienes herramientas por devolver',
           message: `Devuélvelas a bodega a más tardar el ${day(due)}.` };
+  }
+  if (r.status === 'returned' && (r.material_request_items || []).some(cylinderOut)) {
+    return { tone: 'out', step: 3, Icon: Undo2, title: 'Tienes una bombona por devolver',
+      message: 'Cuando termines, lleva la bombona de refrigerante a bodega para pesarla.' };
   }
   if (r.status === 'rejected') {
     return { tone: 'rejected', step: -1, Icon: XCircle, title: 'No fue aprobada',

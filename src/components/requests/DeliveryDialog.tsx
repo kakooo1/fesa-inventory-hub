@@ -12,6 +12,9 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useMarkAsPickedUp, type MaterialRequestWithItems } from '@/hooks/useDatabase';
 import { SignaturePad } from './SignaturePad';
+import { KiloInput } from './KiloInput';
+import { fmtQty } from './ReturnLoanDialog';
+import { isRefrigerant } from '@/lib/refrigerant';
 import { LoanOrExchange } from './LoanOrExchange';
 import { Checkbox } from '@/components/ui/checkbox';
 import { downloadReceiptForRequest } from './receiptFromRequest';
@@ -38,6 +41,8 @@ export function DeliveryDialog({ request, open, onOpenChange }: DeliveryDialogPr
   const [exchange, setExchange] = useState<Record<string, boolean>>({});
   const [oldReceived, setOldReceived] = useState<Record<string, boolean>>({});
   const [dueDate, setDueDate] = useState('');
+  // Refrigerante: peso de cada bombona al salir
+  const [weights, setWeights] = useState<Record<string, number>>({});
   // Reinicia las firmas cada vez que se abre para otra solicitud
   const [padKey, setPadKey] = useState(0);
 
@@ -49,6 +54,7 @@ export function DeliveryDialog({ request, open, onOpenChange }: DeliveryDialogPr
       setPadKey(k => k + 1);
       setExchange(Object.fromEntries((request?.material_request_items || []).map(it => [it.id, !!it.is_exchange])));
       setOldReceived({});
+      setWeights({});
       setDueDate(request?.expected_return || new Date(Date.now() + 7 * 86400000).toLocaleDateString('en-CA'));
     }
     // Solo al abrir o cambiar de solicitud, para no borrar lo que ya se marcó o firmó
@@ -62,10 +68,12 @@ export function DeliveryDialog({ request, open, onOpenChange }: DeliveryDialogPr
   );
   const isTool = (it: (typeof items)[number]) => it.inventory_items?.category === 'tool' || !!it.inventory_items?.returnable;
   const tools = items.filter(isTool);
+  const gases = items.filter(it => isRefrigerant(it.inventory_items?.name));
+  const gasOk = gases.every(it => weights[it.id] > 0 && weights[it.id] <= 500);
   const hasLoans = tools.some(it => !exchange[it.id]);
   const returnDay = dueDate ? format(new Date(`${dueDate}T12:00:00`), "EEEE d 'de' MMMM", { locale: es }) : null;
 
-  const canConfirm = !!receiverName.trim() && !!receiverSig && !!delivererSig && (!hasLoans || !!dueDate) && !saving;
+  const canConfirm = !!receiverName.trim() && !!receiverSig && !!delivererSig && (!hasLoans || !!dueDate) && gasOk && !saving;
 
   const handleConfirm = async () => {
     if (!userProfile) return;
@@ -75,7 +83,10 @@ export function DeliveryDialog({ request, open, onOpenChange }: DeliveryDialogPr
       await markPickedUp.mutateAsync({
         requestId: request.id,
         pickedUpBy: userProfile.user_id,
-        items: tools.map(it => ({ id: it.id, is_exchange: !!exchange[it.id], old_tool_received: !!oldReceived[it.id] })),
+        items: [
+          ...tools.map(it => ({ id: it.id, is_exchange: !!exchange[it.id], old_tool_received: !!oldReceived[it.id] })),
+          ...gases.filter(it => !tools.includes(it)).map(it => ({ id: it.id, is_exchange: false, old_tool_received: false, weight_out: weights[it.id] })),
+        ],
         expectedReturn: hasLoans ? dueDate : null,
       });
 
@@ -97,6 +108,7 @@ export function DeliveryDialog({ request, open, onOpenChange }: DeliveryDialogPr
           ...it,
           is_exchange: !!exchange[it.id],
           old_tool_received: exchange[it.id] ? !!oldReceived[it.id] : null,
+          weight_out: weights[it.id] ?? null,
         })),
         status: 'returned',
         picked_up_by: userProfile.user_id,
@@ -143,13 +155,15 @@ export function DeliveryDialog({ request, open, onOpenChange }: DeliveryDialogPr
                   <tr key={it.id} className="border-b last:border-0">
                     <td className="px-3 py-2">{it.inventory_items?.name || 'Desconocido'}</td>
                     <td className="px-3 py-2 text-center">
-                      {it.quantity_approved ?? it.quantity_requested} {it.inventory_items?.unit}
+                      {fmtQty(it.quantity_approved ?? it.quantity_requested)} {gases.includes(it) ? 'kg' : it.inventory_items?.unit}
                     </td>
                     <td className="px-3 py-2">
                       {isTool(it) && exchange[it.id] ? (
                         <Badge className="bg-blue-100 text-blue-800">Cambio</Badge>
                       ) : isTool(it) ? (
                         <Badge className="bg-amber-100 text-amber-800">Préstamo</Badge>
+                      ) : gases.includes(it) ? (
+                        <Badge className="bg-sky-100 text-sky-900">Se pesa</Badge>
                       ) : (
                         <Badge variant="outline">Consumo</Badge>
                       )}
@@ -159,6 +173,22 @@ export function DeliveryDialog({ request, open, onOpenChange }: DeliveryDialogPr
               </tbody>
             </table>
           </div>
+
+          {gases.length > 0 && (
+            <div className="space-y-3">
+              <p className="text-base font-semibold">Pesa la bombona antes de entregarla</p>
+              {gases.map(it => (
+                <div key={it.id} className="rounded-lg border-2 border-sky-300 bg-sky-50 p-3 space-y-2 text-sky-950">
+                  <p className="font-medium break-words">{it.inventory_items?.name} · pidió {fmtQty(it.quantity_approved ?? it.quantity_requested)} kg</p>
+                  <div className="flex items-center gap-3">
+                    <label htmlFor={`out-${it.id}`} className="font-medium">Peso al salir</label>
+                    <div className="w-36"><KiloInput key={padKey} id={`out-${it.id}`} value={0} onChange={v => setWeights(p => ({ ...p, [it.id]: v }))} /></div>
+                  </div>
+                  <p className="text-sm">Anota lo que marca la pesa, con bombona y todo. Al volver se pesa de nuevo y se calcula lo usado.</p>
+                </div>
+              ))}
+            </div>
+          )}
 
           {tools.length > 0 && (
             <div className="space-y-3">
@@ -226,6 +256,7 @@ export function DeliveryDialog({ request, open, onOpenChange }: DeliveryDialogPr
                 !receiverSig && 'firma de quien recibe',
                 !delivererSig && 'firma de bodega',
                 hasLoans && !dueDate && 'fecha de devolución',
+                !gasOk && 'peso de la bombona',
               ].filter(Boolean).join(', ')}.
             </p>
           )}
