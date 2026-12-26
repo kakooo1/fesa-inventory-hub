@@ -9,12 +9,13 @@ import {
 } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Check, X, RotateCcw, Undo2, Scale, MessageSquare, FileDown, Loader2, Pencil } from 'lucide-react';
+import { Check, X, RotateCcw, Undo2, PencilRuler, Scale, MessageSquare, FileDown, Loader2, Pencil } from 'lucide-react';
 import { MaterialRequestForm } from './MaterialRequestForm';
 import { useEffect, useState } from 'react';
 import { Textarea } from '@/components/ui/textarea';
 import { MaterialRequestWithItems, useCommentMaterialRequest, useRequestLoans } from '@/hooks/useDatabase';
 import { ReturnLoanDialog, fmtQty } from './ReturnLoanDialog';
+import { CorrectDialog, useRequestCorrections } from './CorrectDialog';
 import { WeighDialog } from './WeighDialog';
 import { cylinderOut, isRefrigerant } from '@/lib/refrigerant';
 import { SurplusDialog } from './SurplusDialog';
@@ -57,6 +58,8 @@ export const RequestDetailDialog: React.FC<RequestDetailDialogProps> = ({
   const [editOpen, setEditOpen] = useState(false);
   const [surplusOpen, setSurplusOpen] = useState(false);
   const [weighOpen, setWeighOpen] = useState(false);
+  const [correctOpen, setCorrectOpen] = useState(false);
+  const { data: corrections = [] } = useRequestCorrections(open && ['approved', 'returned'].includes(request?.status || '') ? request?.id : null);
   const { data: returns = [] } = useRequestReturns(open && request?.status === 'returned' ? request.id : null);
 
   // Comentario del jefe: al decidir va junto con el aviso; después se puede agregar o corregir
@@ -194,6 +197,12 @@ export const RequestDetailDialog: React.FC<RequestDetailDialogProps> = ({
                             {request.status === 'returned' && (item.old_tool_received ? ' · entregó la gastada' : ' · no entregó la gastada')}
                           </span>
                         )}
+                        {corrections.filter(c => c.request_item_id === item.id).map(c => (
+                          <span key={c.id} className="block text-sm text-muted-foreground">
+                            Corregido de {fmtQty(c.old_used)} a {fmtQty(c.new_used)} por {c.corrected_by_name?.trim() || 'bodega'} el {format(new Date(c.created_at), 'dd/MM HH:mm', { locale: es })}
+                            {c.reason && `: ${c.reason}`}
+                          </span>
+                        ))}
                         {item.weight_out != null && (
                           <span className={`block text-sm font-medium ${cylinderOut(item) ? 'text-amber-800' : 'text-green-800'}`}>
                             Bombona salió con {fmtQty(item.weight_out)} kg
@@ -358,6 +367,12 @@ export const RequestDetailDialog: React.FC<RequestDetailDialogProps> = ({
               </Button>
             )}
 
+            {canMarkReturned && ['approved', 'returned'].includes(request.status) && (
+              <Button variant="outline" className="gap-2" onClick={() => setCorrectOpen(true)}>
+                <PencilRuler className="h-4 w-4" /> Corregir cantidades
+              </Button>
+            )}
+
             {canMarkReturned && request.status === 'returned' && (request.material_request_items || []).some(cylinderOut) && (
               <Button className="gap-2" onClick={() => setWeighOpen(true)}>
                 <Scale className="h-4 w-4" /> Pesar bombona
@@ -430,6 +445,7 @@ export const RequestDetailDialog: React.FC<RequestDetailDialogProps> = ({
         mode={(request.material_request_items || []).some(i => i.inventory_items?.category === 'tool' || i.inventory_items?.returnable) ? 'tool' : 'material'}
         onSuccess={() => onOpenChange(false)}
       />
+      <CorrectDialog request={request} open={correctOpen} onOpenChange={setCorrectOpen} onSaved={() => onOpenChange(false)} />
       <WeighDialog request={request} open={weighOpen} onOpenChange={setWeighOpen} onSaved={() => onOpenChange(false)} />
       <SurplusDialog request={request} open={surplusOpen} onOpenChange={setSurplusOpen} receive={canMarkReturned} />
       <ReturnLoanDialog loan={returning} open={!!returning} onOpenChange={(o) => !o && setReturning(null)} />
