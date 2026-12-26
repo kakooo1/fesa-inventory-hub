@@ -61,7 +61,7 @@ export default function HistoryPage() {
     if (r.status === 'rejected') return { key: 'rejected', label: 'Rechazada', cls: 'bg-red-100 text-red-800' };
     if (r.status === 'approved' && !r.ready_for_pickup) return { key: 'approved', label: 'En preparación', cls: 'bg-blue-100 text-blue-800' };
     if (r.status === 'approved') return { key: 'ready', label: 'Lista para retirar', cls: 'bg-green-600 text-white' };
-    const st = getReturnState(loansByRequest.get(r.id) || []);
+    const st = getReturnState(loansByRequest.get(r.id) || [], r.material_request_items || []);
     if (st.key === 'out' || st.key === 'overdue') return { key: 'out', label: st.label, cls: st.className };
     return { key: 'done', label: st.key === 'returned' ? 'Devuelta' : 'Entregada', cls: 'bg-emerald-100 text-emerald-800' };
   };
