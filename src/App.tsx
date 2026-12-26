@@ -25,6 +25,7 @@ import FuelPage from "./pages/Fuel";
 import FuelRequestPage from "./pages/FuelRequest";
 import UsersPage from "./pages/Users";
 import Login from "./pages/Login";
+import { PdfPreview } from "@/components/PdfPreview";
 import Surplus from "./pages/Surplus";
 import Pantalla from "./pages/Pantalla";
 import NotFound from "./pages/NotFound";
@@ -261,6 +262,7 @@ const App = () => (
           <Sonner />
           <BrowserRouter>
             <AppWithRealtime />
+            <PdfPreview />
           </BrowserRouter>
         </AuthProvider>
       </TooltipProvider>
