@@ -748,6 +748,10 @@ export interface MaterialRequestItem {
   /** Cambio por desgaste: queda a cargo del trabajador, no se devuelve. */
   is_exchange?: boolean;
   old_tool_received?: boolean | null;
+  /** Refrigerante: peso de la bombona al salir y al volver, y kilos usados. */
+  weight_out?: number | null;
+  weight_in?: number | null;
+  used_kg?: number | null;
   notes: string | null;
   created_at: string;
   updated_at: string;
@@ -1315,7 +1319,7 @@ export function useMarkAsPickedUp() {
     mutationFn: async ({ requestId, pickedUpBy, items, expectedReturn }: {
       requestId: string;
       pickedUpBy: string;
-      items?: Array<{ id: string; is_exchange: boolean; old_tool_received: boolean }>;
+      items?: Array<{ id: string; is_exchange: boolean; old_tool_received: boolean; weight_out?: number }>;
       expectedReturn?: string | null;
     }) => {
       // Marca la solicitud como retirada y deja las herramientas como préstamo a nombre de quien pidió
