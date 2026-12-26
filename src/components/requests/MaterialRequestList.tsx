@@ -99,7 +99,7 @@ export const MaterialRequestList: React.FC<MaterialRequestListProps> = ({
 
   const renderStatus = (request: MaterialRequestWithItems) => {
     if (request.status !== 'returned') return getStatusBadge(request.status);
-    const st = getReturnState(loansByRequest.get(request.id) || []);
+    const st = getReturnState(loansByRequest.get(request.id) || [], request.material_request_items || []);
     return <Badge className={st.className}>{st.label}</Badge>;
   };
 

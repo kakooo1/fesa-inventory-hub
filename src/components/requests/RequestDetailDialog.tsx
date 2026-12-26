@@ -117,7 +117,7 @@ export const RequestDetailDialog: React.FC<RequestDetailDialogProps> = ({
     };
 
     if (status === 'returned') {
-      const st = getReturnState(loans);
+      const st = getReturnState(loans, request.material_request_items || []);
       return <Badge className={st.className}>{st.label}</Badge>;
     }
 
@@ -136,6 +136,23 @@ export const RequestDetailDialog: React.FC<RequestDetailDialogProps> = ({
         </DialogHeader>
 
         <div className="space-y-6">
+          {/* Bombona afuera: lo primero que se ve, con el botón para cerrarla */}
+          {request.status === 'returned' && (request.material_request_items || []).some(cylinderOut) && (
+            <div className="rounded-xl border-2 border-amber-400 bg-amber-50 p-4 text-amber-950 space-y-3">
+              <p className="text-lg font-bold">Falta que vuelva la bombona</p>
+              {canMarkReturned ? (
+                <>
+                  <p>Cuando la traigan, pésala y anota el peso aquí.</p>
+                  <Button size="lg" className="w-full gap-2" onClick={() => setWeighOpen(true)}>
+                    <Scale className="h-5 w-5" /> Pesar bombona
+                  </Button>
+                </>
+              ) : (
+                <p>Cuando se termine de usar, hay que llevarla a bodega para pesarla.</p>
+              )}
+            </div>
+          )}
+
           {/* Header Info */}
           <div className="grid grid-cols-2 gap-4 p-4 bg-muted/30 rounded-lg">
             <div>
@@ -370,12 +387,6 @@ export const RequestDetailDialog: React.FC<RequestDetailDialogProps> = ({
             {canMarkReturned && ['approved', 'returned'].includes(request.status) && (
               <Button variant="outline" className="gap-2" onClick={() => setCorrectOpen(true)}>
                 <PencilRuler className="h-4 w-4" /> Corregir cantidades
-              </Button>
-            )}
-
-            {canMarkReturned && request.status === 'returned' && (request.material_request_items || []).some(cylinderOut) && (
-              <Button className="gap-2" onClick={() => setWeighOpen(true)}>
-                <Scale className="h-4 w-4" /> Pesar bombona
               </Button>
             )}
 
