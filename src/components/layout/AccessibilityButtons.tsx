@@ -32,6 +32,7 @@ const HELP: Record<string, Help> = {
       'Pulsa “Recibir sobrante”, cuenta lo que te entrega y anota la cantidad.',
       'Pulsa “Confirmar y subir al stock”. Lo que no volvió queda como usado.',
       'Refrigerante: pulsa “Pesar bombona” y anota el peso con que vuelve. Los kilos usados se calculan solos.',
+      'Si algo quedó mal anotado, abre la solicitud y pulsa “Corregir cantidades”.',
     ],
   },
   '/fuel-request': {
