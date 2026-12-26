@@ -1,4 +1,4 @@
-import { savePdf } from '@/lib/savePdf';
+import { showPdf } from '@/lib/pdfPreview';
 import fesaLogo from '@/assets/fesa-logo.png';
 
 export interface ReceiptLine {
@@ -55,8 +55,8 @@ async function loadImage(src: string): Promise<{ data: string; w: number; h: num
   }
 }
 
-/** Genera y descarga el comprobante de entrega en PDF (tamaño carta). */
-export async function downloadDeliveryReceipt(d: ReceiptData) {
+/** Genera el comprobante de entrega y lo muestra en pantalla (tamaño carta). */
+export async function showDeliveryReceipt(d: ReceiptData) {
   const { jsPDF } = await import('jspdf');
   const doc = new jsPDF({ unit: 'mm', format: 'letter' });
   const W = doc.internal.pageSize.getWidth();
@@ -98,13 +98,14 @@ export async function downloadDeliveryReceipt(d: ReceiptData) {
   field('Entregado por (bodega)', d.delivererName, col2, y);
   y += 14;
   field('Fecha y hora de entrega', fmtDateTime(d.deliveredAt), M, y);
+  const cylinder = d.lines.some(l => l.weightOut != null && l.usedKg == null);
   const tools = d.lines.filter(l => l.isTool && l.returnBy);
   const lastReturn = tools.length
     ? tools.map(l => l.returnBy as string).sort().slice(-1)[0]
     : null;
   field(
-    'Devolver herramientas a más tardar',
-    lastReturn ? fmtDate(lastReturn) : 'Nada por devolver',
+    'Devolver a bodega',
+    [lastReturn && `Herramientas (${fmtDate(lastReturn)})`, cylinder && (lastReturn ? 'bombona' : 'Bombona de refrigerante')].filter(Boolean).join(' y ') || 'Nada por devolver',
     col2,
     y
   );
@@ -213,5 +214,5 @@ export async function downloadDeliveryReceipt(d: ReceiptData) {
     { align: 'center' }
   );
 
-  savePdf(doc, `Comprobante-entrega-${tag}.pdf`);
+  showPdf(doc, `Comprobante-entrega-${tag}.pdf`, `Comprobante de entrega N° ${tag}`);
 }

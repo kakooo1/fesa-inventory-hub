@@ -9,7 +9,7 @@ import {
 } from '@/components/ui/dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Check, X, RotateCcw, Undo2, PencilRuler, Scale, MessageSquare, FileDown, Loader2, Pencil } from 'lucide-react';
+import { Check, X, RotateCcw, Undo2, PencilRuler, Scale, MessageSquare, FileText, Loader2, Pencil } from 'lucide-react';
 import { MaterialRequestForm } from './MaterialRequestForm';
 import { useEffect, useState } from 'react';
 import { Textarea } from '@/components/ui/textarea';
@@ -22,7 +22,7 @@ import { SurplusDialog } from './SurplusDialog';
 import { surplusOf, useRequestReturns } from '@/hooks/useSurplus';
 import { useAuth } from '@/contexts/AuthContext';
 import { getReturnState } from './requestReturnState';
-import { downloadReceiptForRequest } from './receiptFromRequest';
+import { showReceiptForRequest } from './receiptFromRequest';
 import { requestNo } from '@/lib/requestNo';
 import { toast } from 'sonner';
 
@@ -370,8 +370,7 @@ export const RequestDetailDialog: React.FC<RequestDetailDialogProps> = ({
                 onClick={async () => {
                   setDownloading(true);
                   try {
-                    await downloadReceiptForRequest(request);
-                    toast.success('Comprobante descargado. Revisa tu carpeta de Descargas.');
+                    await showReceiptForRequest(request);
                   } catch (e) {
                     toast.error('No se pudo generar el comprobante: ' + (e instanceof Error ? e.message : String(e)));
                   } finally {
@@ -379,8 +378,8 @@ export const RequestDetailDialog: React.FC<RequestDetailDialogProps> = ({
                   }
                 }}
               >
-                {downloading ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />}
-                Descargar comprobante
+                {downloading ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />}
+                Ver comprobante
               </Button>
             )}
 

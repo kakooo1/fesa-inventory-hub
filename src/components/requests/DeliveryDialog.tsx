@@ -17,7 +17,7 @@ import { fmtQty } from './ReturnLoanDialog';
 import { isRefrigerant } from '@/lib/refrigerant';
 import { LoanOrExchange } from './LoanOrExchange';
 import { Checkbox } from '@/components/ui/checkbox';
-import { downloadReceiptForRequest } from './receiptFromRequest';
+import { showReceiptForRequest } from './receiptFromRequest';
 
 interface DeliveryDialogProps {
   request: MaterialRequestWithItems | null;
@@ -101,26 +101,31 @@ export function DeliveryDialog({ request, open, onOpenChange }: DeliveryDialogPr
         .eq('id', request.id);
       if (error) console.error('No se pudieron guardar las firmas:', error.message);
 
-      // 3) Descargar el comprobante
-      await downloadReceiptForRequest({
-        ...request,
-        material_request_items: (request.material_request_items || []).map(it => ({
-          ...it,
-          is_exchange: !!exchange[it.id],
-          old_tool_received: exchange[it.id] ? !!oldReceived[it.id] : null,
-          weight_out: weights[it.id] ?? null,
-        })),
-        status: 'returned',
-        picked_up_by: userProfile.user_id,
-        picked_up_at: new Date().toISOString(),
-        receiver_name: receiverName.trim(),
-        receiver_signature: receiverSig,
-        deliverer_signature: delivererSig,
-      });
-
       queryClient.invalidateQueries({ queryKey: ['material-requests'] });
-      toast({ title: 'Entrega registrada', description: 'Se descargó el comprobante en PDF.' });
+      toast({ title: 'Entrega registrada' });
       onOpenChange(false);
+
+      // 3) Mostrar el comprobante. Si falla, la entrega ya quedó registrada
+      try {
+        await showReceiptForRequest({
+          ...request,
+          material_request_items: (request.material_request_items || []).map(it => ({
+            ...it,
+            is_exchange: !!exchange[it.id],
+            old_tool_received: exchange[it.id] ? !!oldReceived[it.id] : null,
+            weight_out: weights[it.id] ?? null,
+          })),
+          status: 'returned',
+          picked_up_by: userProfile.user_id,
+          picked_up_at: new Date().toISOString(),
+          receiver_name: receiverName.trim(),
+          receiver_signature: receiverSig,
+          deliverer_signature: delivererSig,
+        });
+      } catch (e) {
+        console.error('Comprobante:', e);
+        toast({ title: 'La entrega quedó registrada', description: 'No se pudo mostrar el comprobante. Ábrelo desde la solicitud con “Ver comprobante”.', variant: 'destructive' });
+      }
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'Error desconocido';
       toast({ title: 'No se pudo registrar la entrega', description: msg, variant: 'destructive' });
@@ -246,7 +251,7 @@ export function DeliveryDialog({ request, open, onOpenChange }: DeliveryDialogPr
             </Button>
             <Button type="button" onClick={handleConfirm} disabled={!canConfirm} className="h-11 gap-2">
               {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileCheck2 className="h-4 w-4" />}
-              Confirmar entrega y descargar comprobante
+              Confirmar entrega
             </Button>
           </div>
           {!canConfirm && !saving && (

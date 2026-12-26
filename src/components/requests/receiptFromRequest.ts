@@ -1,9 +1,9 @@
 import { supabase } from '@/integrations/supabase/client';
 import type { MaterialRequestWithItems } from '@/hooks/useDatabase';
-import { downloadDeliveryReceipt, type ReceiptLine } from './deliveryReceipt';
+import { showDeliveryReceipt, type ReceiptLine } from './deliveryReceipt';
 
-/** Arma el comprobante de una solicitud ya entregada (con las firmas guardadas) y lo descarga. */
-export async function downloadReceiptForRequest(request: MaterialRequestWithItems) {
+/** Arma el comprobante de una solicitud ya entregada (con las firmas guardadas) y lo muestra. */
+export async function showReceiptForRequest(request: MaterialRequestWithItems) {
   const { data: loans } = await supabase
     .from('loans')
     .select('item_id, expected_return')
@@ -35,7 +35,7 @@ export async function downloadReceiptForRequest(request: MaterialRequestWithItem
 
   const requesterName = (request as unknown as { profiles?: { name?: string } }).profiles?.name || 'Sin nombre';
 
-  await downloadDeliveryReceipt({
+  await showDeliveryReceipt({
     requestId: request.id,
     folio: request.folio,
     deliveredAt: request.picked_up_at || request.updated_at,
