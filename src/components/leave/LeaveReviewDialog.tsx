@@ -152,10 +152,10 @@ export function LeaveReviewDialog({ request, open, onOpenChange, worker, allRequ
               variant="outline"
               className="h-11 gap-2 mr-auto"
               disabled={downloading}
-              onClick={async () => { setDownloading(true); try { await downloadLeavePdf(request); toast.success('PDF descargado. Revisa tu carpeta de Descargas.'); } catch (e) { toast.error('No se pudo generar el PDF: ' + (e instanceof Error ? e.message : String(e))); } finally { setDownloading(false); } }}
+              onClick={async () => { setDownloading(true); try { await downloadLeavePdf(request); } catch (e) { toast.error('No se pudo generar el PDF: ' + (e instanceof Error ? e.message : String(e))); } finally { setDownloading(false); } }}
             >
               {downloading ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />}
-              Descargar PDF
+              Ver e imprimir
             </Button>
 
             {isOwner && pending && !canDecide && (
