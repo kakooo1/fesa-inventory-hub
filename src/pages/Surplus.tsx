@@ -1,11 +1,13 @@
 import { useMemo, useState } from 'react';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { PackageCheck, Search } from 'lucide-react';
+import { PackageCheck, Scale, Search } from 'lucide-react';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { PageHeader } from '@/components/ui/page-header';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { WeighDialog } from '@/components/requests/WeighDialog';
+import { cylinderOut } from '@/lib/refrigerant';
 import { SurplusDialog } from '@/components/requests/SurplusDialog';
 import { fmtQty } from '@/components/requests/ReturnLoanDialog';
 import { useMaterialRequests, type MaterialRequestWithItems } from '@/hooks/useDatabase';
@@ -23,6 +25,8 @@ export default function Surplus() {
   const [q, setQ] = useState('');
   const [selected, setSelected] = useState<MaterialRequestWithItems | null>(null);
 
+  const [weighing, setWeighing] = useState<MaterialRequestWithItems | null>(null);
+  const cylinders = requests.filter(r => r.material_request_items?.some(cylinderOut));
   const waiting = requests.filter(r => pending.some(p => p.request_id === r.id));
   const found = useMemo(() => {
     const words = plain(q).split(/\s+/).filter(Boolean);
@@ -50,7 +54,23 @@ export default function Surplus() {
 
   return (
     <MainLayout>
-      <PageHeader title="Recibir sobrantes" description="Materiales que se entregaron y no se ocuparon" />
+      <PageHeader title="Sobrantes y bombonas" description="Lo que no se ocupó y las bombonas de refrigerante que hay que pesar de vuelta" />
+
+      {cylinders.length > 0 && (
+        <section className="mb-8 space-y-3">
+          <h2 className="text-xl font-bold">Bombonas por pesar ({cylinders.length})</h2>
+          {cylinders.map(r => (
+            <article key={r.id} className="rounded-xl border-2 border-sky-300 bg-sky-50 p-4 flex flex-col sm:flex-row sm:items-center gap-3">
+              <div className="min-w-0 flex-1">
+                <p className="text-lg font-bold">N° {requestNo(r)} · {who(r)}</p>
+                <p className="break-words">{(r.material_request_items || []).filter(cylinderOut).map(i => `${i.inventory_items?.name}: salió con ${fmtQty(i.weight_out)} kg`).join(' · ')}</p>
+                {r.picked_up_at && <p className="text-sm text-muted-foreground">Entregada el {format(new Date(r.picked_up_at), "d 'de' MMMM, HH:mm", { locale: es })}</p>}
+              </div>
+              <Button className="gap-2 shrink-0" onClick={() => setWeighing(r)}><Scale className="h-5 w-5" /> Pesar bombona</Button>
+            </article>
+          ))}
+        </section>
+      )}
 
       {waiting.length > 0 && (
         <section className="mb-8 space-y-3">
@@ -74,6 +94,7 @@ export default function Surplus() {
         )}
       </section>
 
+      <WeighDialog request={weighing} open={!!weighing} onOpenChange={(o) => !o && setWeighing(null)} />
       <SurplusDialog request={selected} open={!!selected} onOpenChange={(o) => !o && setSelected(null)} receive />
     </MainLayout>
   );
