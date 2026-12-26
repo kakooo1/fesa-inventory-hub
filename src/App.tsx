@@ -29,6 +29,8 @@ import Surplus from "./pages/Surplus";
 import Pantalla from "./pages/Pantalla";
 import NotFound from "./pages/NotFound";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Button } from "@/components/ui/button";
+import { Loader2 } from "lucide-react";
 
 const queryClient = new QueryClient();
 
@@ -58,19 +60,35 @@ function ProtectedRoute({ children, allowedRoles }: { children: React.ReactNode;
   return <>{children}</>;
 }
 
+/** Espera mientras se sabe quién entró. Nunca muestra un inicio que no es el de ese usuario. */
+function LoadingScreen() {
+  const { profileFailed, retryProfile, signOut } = useAuth();
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-background p-6">
+      {profileFailed ? (
+        <div className="max-w-sm text-center space-y-4" role="alert">
+          <p className="text-xl font-bold">No pudimos cargar tu cuenta</p>
+          <p className="text-muted-foreground">Revisa tu conexión a internet e intenta de nuevo.</p>
+          <div className="flex flex-col gap-2">
+            <Button onClick={retryProfile}>Intentar de nuevo</Button>
+            <Button variant="outline" onClick={() => signOut()}>Salir</Button>
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-col items-center gap-4" role="status">
+          <Loader2 className="h-10 w-10 animate-spin text-primary" aria-hidden="true" />
+          <p className="text-lg text-muted-foreground">Cargando…</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function AppRoutes() {
   const { user, userProfile, loading } = useAuth();
 
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <div className="space-y-4 w-64">
-          <Skeleton className="h-8 w-full" />
-          <Skeleton className="h-4 w-3/4" />
-        </div>
-      </div>
-    );
-  }
+  // Con sesión pero sin perfil todavía no se sabe el rol: esperar antes de mostrar cualquier pantalla
+  if (loading || (user && !userProfile)) return <LoadingScreen />;
 
   return (
     <Routes>
