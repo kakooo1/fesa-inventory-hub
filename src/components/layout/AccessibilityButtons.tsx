@@ -26,11 +26,12 @@ const HELP: Record<string, Help> = {
     ],
   },
   '/devoluciones': {
-    title: 'Recibir sobrantes',
+    title: 'Sobrantes y bombonas',
     steps: [
       'Arriba salen los trabajadores que avisaron. Si no avisó, búscalo por nombre o por N° de solicitud.',
       'Pulsa “Recibir sobrante”, cuenta lo que te entrega y anota la cantidad.',
       'Pulsa “Confirmar y subir al stock”. Lo que no volvió queda como usado.',
+      'Refrigerante: pulsa “Pesar bombona” y anota el peso con que vuelve. Los kilos usados se calculan solos.',
     ],
   },
   '/fuel-request': {

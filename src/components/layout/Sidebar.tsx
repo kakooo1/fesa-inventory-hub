@@ -48,7 +48,7 @@ const navigation = [
   { name: 'Pedir materiales', href: '/material-requests?nuevo=material', icon: PackagePlus, rolesAllowed: ['supervisor', 'technician'] },
   { name: 'Pedir herramientas', href: '/material-requests?nuevo=herramienta', icon: Hammer, rolesAllowed: ['supervisor', 'technician'] },
   { name: 'Solicitudes', href: '/material-requests', icon: FileText, rolesAllowed: ['admin', 'secretaria', 'supervisor', 'bodeguero', 'technician'] },
-  { name: 'Recibir sobrantes', href: '/devoluciones', icon: Undo2, rolesAllowed: ['admin', 'secretaria', 'bodeguero'] },
+  { name: 'Sobrantes y bombonas', href: '/devoluciones', icon: Undo2, rolesAllowed: ['admin', 'secretaria', 'bodeguero'] },
   { name: 'Vehículos', href: '/vehicles', icon: Truck, rolesAllowed: ['admin', 'secretaria', 'bodeguero', 'supervisor'] },
   { name: 'Petróleo', href: '/fuel', icon: Fuel, rolesAllowed: ['admin', 'secretaria', 'bodeguero'] },
   { name: 'Pedir petróleo', href: '/fuel-request', icon: Fuel, rolesAllowed: ['supervisor', 'technician'] },
