@@ -16,6 +16,9 @@ interface AuthContextType {
     active: boolean;
   } | null;
   loading: boolean;
+  /** Hay sesión, pero no se pudo cargar el perfil (sin internet, por ejemplo). */
+  profileFailed: boolean;
+  retryProfile: () => void;
   signIn: (identifier: string, password: string) => Promise<{ error: Error | null }>;
   signUp: (email: string, password: string, name: string) => Promise<{ error: Error | null }>;
   signOut: () => Promise<void>;
@@ -28,8 +31,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [userProfile, setUserProfile] = useState<AuthContextType['userProfile']>(null);
   const [loading, setLoading] = useState(true);
+  const [profileFailed, setProfileFailed] = useState(false);
 
   const fetchUserProfile = async (userId: string) => {
+    setProfileFailed(false);
     try {
       const { data: profile, error: profileError } = await supabase
         .from('profiles')
@@ -40,6 +45,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (profileError) throw profileError;
       if (!profile) {
         setUserProfile(null);
+        setProfileFailed(true);
         return;
       }
 
@@ -57,7 +63,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
     } catch (error) {
       console.error('Error fetching profile:', error);
-      setUserProfile(null);
+      // Si ya estaba cargado (corte breve de internet), se mantiene para no sacarlo de donde está
+      setUserProfile(prev => (prev?.user_id === userId ? prev : null));
+      setProfileFailed(true);
     }
   };
 
@@ -146,6 +154,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user,
       userProfile,
       loading,
+      profileFailed,
+      retryProfile: () => { if (user) fetchUserProfile(user.id); },
       signIn,
       signUp,
       signOut,
