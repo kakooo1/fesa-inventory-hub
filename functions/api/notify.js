@@ -11,7 +11,7 @@ function destFor(n, role) {
   if (n.material_request_id || n.notification_type === 'material_request') return '/material-requests';
   if (n.leave_request_id || n.notification_type === 'leave') return '/leave';
   if (n.notification_type === 'fuel') {
-    if (n.fuel_request_id) return staff ? '/fuel' : '/fuel-request';
+    if (n.fuel_request_id) return staff ? '/fuel' : '/notifications';
     return staff ? '/fuel?tab=compras' : '/notifications';
   }
   if (n.vehicle_id || n.notification_type === 'vehicle_report') return '/vehicles';
