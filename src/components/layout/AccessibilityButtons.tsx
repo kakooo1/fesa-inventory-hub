@@ -12,7 +12,7 @@ const HELP: Record<string, Help> = {
   '/': {
     title: 'Pantalla de inicio',
     steps: [
-      'Pulsa el botón grande de lo que necesitas: materiales, herramientas, petróleo o permiso.',
+      'Pulsa el botón grande de lo que necesitas: materiales, herramientas o permiso.',
       'Abajo ves en qué va cada cosa que pediste.',
       'Cuando diga “Lista para retirar”, pasa a bodega.',
     ],
@@ -35,12 +35,12 @@ const HELP: Record<string, Help> = {
       'Si algo quedó mal anotado, abre la solicitud y pulsa “Corregir cantidades”.',
     ],
   },
-  '/fuel-request': {
-    title: 'Pedir petróleo',
+  '/fuel': {
+    title: 'Petróleo',
     steps: [
-      'Elige el vehículo o la máquina.',
-      'Anota el kilometraje (o las horas, si es una máquina) y cuántos litros necesitas.',
-      'Pulsa enviar. Bodega te cargará el petróleo.',
+      'Cuando te pidan petróleo, pulsa “Cargar vehículo”, elige el vehículo y anota los litros. Se descuentan solos del estanque.',
+      'Si queda poco, pulsa “Solicitar carga”. El administrador la aprueba.',
+      'Cuando llegue el camión, pulsa “Ingreso al estanque” y anota los litros que entraron.',
     ],
   },
   '/leave': {
@@ -48,7 +48,7 @@ const HELP: Record<string, Help> = {
     steps: [
       'Pulsa el botón para pedir un permiso o vacaciones.',
       'Elige la fecha y escribe el motivo.',
-      'El administrador lo aprueba y te llega un aviso.',
+      'El administrador lo aprueba y te llega un aviso. Tu cuenta de vacaciones se renueva cada año, al cumplir años en la empresa, y no se acumula.',
     ],
   },
 };

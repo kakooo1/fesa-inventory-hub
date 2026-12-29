@@ -51,7 +51,6 @@ const navigation = [
   { name: 'Sobrantes y bombonas', href: '/devoluciones', icon: Undo2, rolesAllowed: ['admin', 'secretaria', 'bodeguero'] },
   { name: 'Vehículos', href: '/vehicles', icon: Truck, rolesAllowed: ['admin', 'secretaria', 'bodeguero', 'supervisor'] },
   { name: 'Petróleo', href: '/fuel', icon: Fuel, rolesAllowed: ['admin', 'secretaria', 'bodeguero'] },
-  { name: 'Pedir petróleo', href: '/fuel-request', icon: Fuel, rolesAllowed: ['supervisor', 'technician'] },
   { name: 'Importar Datos', href: '/import-data', icon: Download, rolesAllowed: ['admin', 'secretaria', 'bodeguero'] },
   { name: 'Permisos', href: '/leave', icon: CalendarDays, rolesAllowed: ['admin', 'secretaria', 'supervisor', 'technician', 'bodeguero'] },
   { name: 'Historial', href: '/history', icon: History, rolesAllowed: ['admin', 'secretaria', 'supervisor', 'technician', 'bodeguero'] },
