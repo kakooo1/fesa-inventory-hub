@@ -12,6 +12,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { ImportResults } from '@/components/inventory/ImportResults';
 import { RelbaseImport } from '@/components/inventory/RelbaseImport';
 import { RelbaseExport } from '@/components/inventory/RelbaseExport';
+import { TemplateImport } from '@/components/inventory/TemplateImport';
 import { toast } from 'sonner';
 
 export default function ImportData() {
@@ -213,61 +214,7 @@ export default function ImportData() {
             continue; // Saltar filas vacías
           }
 
-          if (importType === 'equipment' || importType === 'tool' || importType === 'material' || importType === 'clothing' || importType === 'epp') {
-            // Map Spanish categories to English
-            const categoryMap: Record<string, 'equipment' | 'tool' | 'material' | 'clothing' | 'epp'> = {
-              'Equipo': 'equipment',
-              'Herramienta': 'tool',
-              'Material': 'material',
-              'Ropa': 'clothing',
-              'EPP': 'epp',
-              // También mapear desde el tipo importType en inglés
-              'equipment': 'equipment',
-              'tool': 'tool',
-              'material': 'material',
-              'clothing': 'clothing',
-              'epp': 'epp',
-            };
-            
-            const nombre = row['Nombre']?.toString().trim() || '';
-            const cantidad = parseInt(row['Cantidad']?.toString() || '0') || 0;
-            let categoria = row['Categoría']?.toString().trim() || '';
-            
-            // Si la categoría está vacía, usar el importType
-            if (!categoria) {
-              categoria = importType;
-            }
-            
-            // Validar campos requeridos
-            if (!nombre) {
-              errors++;
-              errorList.push(`Fila ${i + 2}: El campo "Nombre" es requerido`);
-              continue;
-            }
-            if (cantidad < 0) {
-              errors++;
-              errorList.push(`Fila ${i + 2}: La cantidad no puede ser negativa`);
-              continue;
-            }
-
-            const mappedCategory: 'equipment' | 'tool' | 'material' | 'clothing' | 'epp' = categoryMap[categoria] || (importType as 'equipment' | 'tool' | 'material' | 'clothing' | 'epp');
-
-            const { error: itemError } = await supabase.from('inventory_items').insert({
-              name: nombre,
-              category: mappedCategory as any,
-              quantity: cantidad,
-              available_quantity: cantidad,
-              unit: row['Unidad']?.toString().trim() || 'unidad',
-              min_stock: parseInt(row['Stock Mínimo']?.toString() || '1') || 1,
-              location: row['Ubicación']?.toString().trim() || '',
-              description: row['Descripción']?.toString().trim() || '',
-            });
-            
-            if (itemError) {
-              throw itemError;
-            }
-            imported++;
-          } else if (importType === 'vehicle') {
+          if (importType === 'vehicle') {
             const placa = row['Placa']?.toString().trim() || '';
             
             // Validar campos requeridos para vehículos
@@ -314,6 +261,7 @@ export default function ImportData() {
             const { error: vehicleError } = await supabase.from('vehicles').insert(vehicleData);
             
             if (vehicleError) {
+              if (vehicleError.code === '23505') throw new Error(`El vehículo ${placa} ya existe, no se cambió`);
               throw vehicleError;
             }
             imported++;
@@ -403,42 +351,13 @@ export default function ImportData() {
           <Card>
             <CardHeader>
               <CardTitle>Importar Herramientas</CardTitle>
-              <CardDescription>
-                Descarga la plantilla, complétala con tus datos y cárgala aquí
-              </CardDescription>
+              <CardDescription>Descarga la plantilla, complétala con tus datos y súbela aquí. Borra las filas de ejemplo.</CardDescription>
             </CardHeader>
-            <CardContent className="space-y-6">
-              <div className="border-2 border-dashed rounded-lg p-8 text-center space-y-4">
-                <input
-                  type="file"
-                  accept=".xlsx,.xls"
-                  onChange={handleFileUpload}
-                  disabled={uploading}
-                  className="hidden"
-                  id="tool-file"
-                />
-                <label htmlFor="tool-file">
-                  <Button
-                    disabled={uploading}
-                    asChild
-                  >
-                    <span>
-                      <Upload className="h-4 w-4 mr-2" />
-                      {uploading ? 'Cargando...' : 'Seleccionar Archivo'}
-                    </span>
-                  </Button>
-                </label>
-              </div>
-
-              <ImportResults results={results} onClear={clearProgress} />
-
-              <Button
-                variant="outline"
-                onClick={() => downloadTemplate('tool')}
-                className="w-full"
-              >
-                <Download className="h-4 w-4 mr-2" />
-                Descargar Plantilla de Herramientas
+            <CardContent className="space-y-4">
+              <TemplateImport type="tool" />
+              <Button variant="outline" onClick={() => downloadTemplate('tool')} className="w-full h-12">
+                <Download className="h-5 w-5 mr-2" />
+                Descargar plantilla de Herramientas
               </Button>
             </CardContent>
           </Card>
@@ -448,45 +367,13 @@ export default function ImportData() {
           <Card>
             <CardHeader>
               <CardTitle>Importar Materiales</CardTitle>
-              <CardDescription>
-                Descarga la plantilla, complétala con tus datos y cárgala aquí
-              </CardDescription>
+              <CardDescription>Descarga la plantilla, complétala con tus datos y súbela aquí. Borra las filas de ejemplo.</CardDescription>
             </CardHeader>
-            <CardContent className="space-y-6">
-              <div className="border-2 border-dashed rounded-lg p-8 text-center space-y-4">
-                <Upload className="h-12 w-12 mx-auto text-muted-foreground" />
-                <div>
-                  <p className="text-lg font-semibold mb-2">Selecciona un archivo Excel</p>
-                  <p className="text-sm text-muted-foreground mb-4">
-                    Los archivos deben estar en formato .xlsx o .xls
-                  </p>
-                  <input
-                    type="file"
-                    accept=".xlsx,.xls"
-                    onChange={handleFileUpload}
-                    disabled={uploading}
-                    className="hidden"
-                    id="file-input-material"
-                  />
-                  <Button
-                    onClick={() => document.getElementById('file-input-material')?.click()}
-                    disabled={uploading}
-                  >
-                    <Upload className="h-4 w-4 mr-2" />
-                    {uploading ? 'Cargando...' : 'Seleccionar Archivo'}
-                  </Button>
-                </div>
-              </div>
-
-              <ImportResults results={results} onClear={clearProgress} />
-
-              <Button
-                variant="outline"
-                onClick={() => downloadTemplate('material')}
-                className="w-full"
-              >
-                <Download className="h-4 w-4 mr-2" />
-                Descargar Plantilla de Materiales
+            <CardContent className="space-y-4">
+              <TemplateImport type="material" />
+              <Button variant="outline" onClick={() => downloadTemplate('material')} className="w-full h-12">
+                <Download className="h-5 w-5 mr-2" />
+                Descargar plantilla de Materiales
               </Button>
             </CardContent>
           </Card>
@@ -497,38 +384,13 @@ export default function ImportData() {
           <Card>
             <CardHeader>
               <CardTitle>Importar Ropa</CardTitle>
-              <CardDescription>
-                Descarga la plantilla, complétala con tus datos y cárgala aquí
-              </CardDescription>
+              <CardDescription>Descarga la plantilla, complétala con tus datos y súbela aquí. Borra las filas de ejemplo.</CardDescription>
             </CardHeader>
-            <CardContent className="space-y-6">
-              <div className="border-2 border-dashed rounded-lg p-8 text-center space-y-4">
-                <input
-                  type="file"
-                  accept=".xlsx,.xls"
-                  onChange={handleFileUpload}
-                  disabled={uploading}
-                  className="hidden"
-                  id="file-input-clothing"
-                />
-                <Button
-                  onClick={() => document.getElementById('file-input-clothing')?.click()}
-                  disabled={uploading}
-                >
-                  <Upload className="h-4 w-4 mr-2" />
-                  {uploading ? 'Cargando...' : 'Seleccionar Archivo'}
-                </Button>
-              </div>
-
-              <ImportResults results={results} onClear={clearProgress} />
-
-              <Button
-                variant="outline"
-                onClick={() => downloadTemplate('clothing')}
-                className="w-full"
-              >
-                <Download className="h-4 w-4 mr-2" />
-                Descargar Plantilla de Ropa
+            <CardContent className="space-y-4">
+              <TemplateImport type="clothing" />
+              <Button variant="outline" onClick={() => downloadTemplate('clothing')} className="w-full h-12">
+                <Download className="h-5 w-5 mr-2" />
+                Descargar plantilla de Ropa
               </Button>
             </CardContent>
           </Card>
@@ -539,38 +401,13 @@ export default function ImportData() {
           <Card>
             <CardHeader>
               <CardTitle>Importar EPP</CardTitle>
-              <CardDescription>
-                Descarga la plantilla, complétala con tus datos y cárgala aquí
-              </CardDescription>
+              <CardDescription>Descarga la plantilla, complétala con tus datos y súbela aquí. Borra las filas de ejemplo.</CardDescription>
             </CardHeader>
-            <CardContent className="space-y-6">
-              <div className="border-2 border-dashed rounded-lg p-8 text-center space-y-4">
-                <input
-                  type="file"
-                  accept=".xlsx,.xls"
-                  onChange={handleFileUpload}
-                  disabled={uploading}
-                  className="hidden"
-                  id="file-input-epp"
-                />
-                <Button
-                  onClick={() => document.getElementById('file-input-epp')?.click()}
-                  disabled={uploading}
-                >
-                  <Upload className="h-4 w-4 mr-2" />
-                  {uploading ? 'Cargando...' : 'Seleccionar Archivo'}
-                </Button>
-              </div>
-
-              <ImportResults results={results} onClear={clearProgress} />
-
-              <Button
-                variant="outline"
-                onClick={() => downloadTemplate('epp')}
-                className="w-full"
-              >
-                <Download className="h-4 w-4 mr-2" />
-                Descargar Plantilla de EPP
+            <CardContent className="space-y-4">
+              <TemplateImport type="epp" />
+              <Button variant="outline" onClick={() => downloadTemplate('epp')} className="w-full h-12">
+                <Download className="h-5 w-5 mr-2" />
+                Descargar plantilla de EPP
               </Button>
             </CardContent>
           </Card>
