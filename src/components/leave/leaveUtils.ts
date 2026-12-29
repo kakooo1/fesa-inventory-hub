@@ -37,6 +37,7 @@ export interface WorkerData {
   hire_date?: string | null;
   vacation_days_per_year?: number | null;
   vacation_adjustment?: number | null;
+  vacation_adjustment_set_on?: string | null;
   active?: boolean;
 }
 
@@ -114,32 +115,66 @@ export function seniorityText(hireYmd?: string | null) {
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
 export interface Balance {
-  earned: number;     // días ganados (incluye ajuste)
-  used: number;       // aprobados
-  pending: number;    // por aprobar
-  available: number;  // ganados - usados
+  earned: number;     // días de este año laboral (incluye ajuste vigente)
+  used: number;       // aprobados en este año laboral
+  pending: number;    // por aprobar en este año laboral
+  available: number;  // earned - used
   hasHireDate: boolean;
   oneYear: boolean;   // cumple antigüedad mínima de 1 año
+  renewsOn: string | null; // próximo aniversario: la cuenta parte de nuevo
 }
 
-/** Saldo de vacaciones: 15 días hábiles al año = 1,25 por mes trabajado (configurable por persona). */
-export function computeBalance(worker: WorkerData | undefined, requests: LeaveRequest[]): Balance {
+const toYmd = (d: Date) => d.toLocaleDateString('en-CA');
+
+/** Año laboral que contiene la fecha: desde el último aniversario de ingreso hasta el siguiente. */
+export function workYear(hireYmd: string, at = new Date()) {
+  const h = ymdToDate(hireYmd);
+  const years = Math.floor(fullMonthsSince(hireYmd, at) / 12);
+  const anniversary = (n: number) => toYmd(new Date(h.getFullYear() + n, h.getMonth(), h.getDate(), 12));
+  return { years, start: anniversary(years), end: anniversary(years + 1) };
+}
+
+/** Día en que empieza el permiso o las vacaciones: define a qué año laboral se descuenta. */
+export const leaveStart = (r: Pick<LeaveRequest, 'kind' | 'vacation_from' | 'permit_date' | 'created_at'>) =>
+  (r.kind === 'vacaciones' ? r.vacation_from : r.permit_date) || r.created_at.slice(0, 10);
+
+/** Ajuste manual vigente en ese año laboral (los de años anteriores no cuentan). */
+export function currentAdjustment(worker?: WorkerData, at = new Date()) {
+  if (!worker?.hire_date || !worker.vacation_adjustment_set_on) return 0;
+  const { start, end } = workYear(worker.hire_date, at);
+  const on = worker.vacation_adjustment_set_on;
+  return on >= start && on < end ? Number(worker.vacation_adjustment ?? 0) : 0;
+}
+
+/**
+ * Saldo de vacaciones del año laboral que contiene `at`.
+ * En cada aniversario la cuenta vuelve a los días del año (15) y lo no usado no se acumula.
+ * Antes de cumplir el primer año se muestra lo proporcional (1,25 por mes).
+ */
+export function computeBalance(worker: WorkerData | undefined, requests: LeaveRequest[], at = new Date()): Balance {
   const perYear = Number(worker?.vacation_days_per_year ?? 15);
-  const adj = Number(worker?.vacation_adjustment ?? 0);
-  const months = fullMonthsSince(worker?.hire_date);
-  const earned = round2(months * (perYear / 12) + adj);
-  const mine = requests.filter(r => r.requester_id === worker?.user_id && Number(r.days) > 0);
-  const used = round2(mine.filter(r => r.status === 'approved').reduce((s, r) => s + Number(r.days), 0));
-  const pending = round2(mine.filter(r => r.status === 'pending').reduce((s, r) => s + Number(r.days), 0));
+  const year = worker?.hire_date ? workYear(worker.hire_date, at) : null;
+  const base = !year ? 0 : year.years >= 1 ? perYear : fullMonthsSince(worker?.hire_date, at) * (perYear / 12);
+  const earned = round2(base + currentAdjustment(worker, at));
+  const mine = requests.filter(r => {
+    if (r.requester_id !== worker?.user_id || !(Number(r.days) > 0)) return false;
+    const d = leaveStart(r);
+    return !year || (d >= year.start && d < year.end);
+  });
+  const sum = (s: LeaveStatus) => round2(mine.filter(r => r.status === s).reduce((n, r) => n + Number(r.days), 0));
+  const used = sum('approved');
   return {
     earned,
     used,
-    pending,
+    pending: sum('pending'),
     available: round2(earned - used),
-    hasHireDate: !!worker?.hire_date,
-    oneYear: months >= 12,
+    hasHireDate: !!year,
+    oneYear: !!year && year.years >= 1,
+    renewsOn: year?.end ?? null,
   };
 }
+
+export const fmtYmd = (ymd: string) => ymdToDate(ymd).toLocaleDateString('es-CL', { day: '2-digit', month: '2-digit', year: 'numeric' });
 
 export const fmtDays = (n: number) => {
   const v = Math.round(n * 100) / 100;

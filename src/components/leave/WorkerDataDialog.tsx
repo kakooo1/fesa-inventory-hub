@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useUpdateWorkerData } from '@/hooks/useLeave';
-import { formatRut, isValidRut, type WorkerData } from './leaveUtils';
+import { currentAdjustment, formatRut, isValidRut, type WorkerData } from './leaveUtils';
 
 /** Admin: RUT, fecha de ingreso, días por año y ajuste del saldo de un trabajador. */
 export function WorkerDataDialog({ worker, open, onOpenChange }: { worker: WorkerData | null; open: boolean; onOpenChange: (o: boolean) => void }) {
@@ -20,7 +20,7 @@ export function WorkerDataDialog({ worker, open, onOpenChange }: { worker: Worke
       setRut(worker.rut || '');
       setHire(worker.hire_date || '');
       setPerYear(Number(worker.vacation_days_per_year ?? 15));
-      setAdj(Number(worker.vacation_adjustment ?? 0));
+      setAdj(currentAdjustment(worker)); // los ajustes de años anteriores ya no cuentan
     }
   }, [open, worker]);
 
@@ -63,13 +63,13 @@ export function WorkerDataDialog({ worker, open, onOpenChange }: { worker: Worke
               <Input id="wd-year" type="number" min={0} step={0.5} value={perYear} onChange={(e) => setPerYear(Number(e.target.value))} className="h-11" />
             </div>
             <div>
-              <Label htmlFor="wd-adj">Ajuste de saldo (días)</Label>
+              <Label htmlFor="wd-adj">Ajuste de este año (días)</Label>
               <Input id="wd-adj" type="number" step={0.5} value={adj} onChange={(e) => setAdj(Number(e.target.value))} className="h-11" />
             </div>
           </div>
           <p className="text-xs text-muted-foreground">
-            Por ley son 15 días hábiles al año (1,25 por mes trabajado). Usa el <strong>ajuste</strong> para cargar
-            vacaciones ya tomadas antes de usar el sistema (número negativo, ej. -10) o días extra (positivo).
+            Cada año, en el aniversario de ingreso, la cuenta vuelve a estos días y no se acumula lo anterior. Usa el <strong>ajuste</strong> para
+            descontar vacaciones de este año que no están en el sistema (número negativo, ej. -4) o dar días extra (positivo). Vale solo hasta el próximo aniversario.
           </p>
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" className="h-11" onClick={() => onOpenChange(false)} disabled={save.isPending}>Cancelar</Button>

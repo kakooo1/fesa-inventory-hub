@@ -12,7 +12,7 @@ import { SignaturePad } from '@/components/requests/SignaturePad';
 import { downloadLeavePdf } from './leavePdf';
 import { toast } from 'sonner';
 import {
-  computeBalance, describeLeave, DISCOUNT_LABELS, fmtDays, folioText, seniorityText, STATUS_INFO,
+  computeBalance, fmtYmd, leaveStart, ymdToDate, describeLeave, DISCOUNT_LABELS, fmtDays, folioText, seniorityText, STATUS_INFO,
   type LeaveRequest, type WorkerData,
 } from './leaveUtils';
 
@@ -38,7 +38,7 @@ export function LeaveReviewDialog({ request, open, onOpenChange, worker, allRequ
     if (open) { setComment(''); setSignature(null); setPadKey(k => k + 1); }
   }, [open, request?.id]);
 
-  const balance = useMemo(() => computeBalance(worker, allRequests), [worker, allRequests]);
+  const balance = useMemo(() => computeBalance(worker, allRequests, request ? ymdToDate(leaveStart(request)) : undefined), [worker, allRequests, request]);
 
   if (!request) return null;
 
@@ -111,7 +111,7 @@ export function LeaveReviewDialog({ request, open, onOpenChange, worker, allRequ
               <p className="font-semibold mb-2">Vacaciones de {request.requester_name.split(' ')[0]}</p>
               {balance.hasHireDate ? (
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
-                  <div><p className="text-2xl font-bold">{String(balance.earned).replace('.', ',')}</p><p className="text-xs text-muted-foreground">ganados</p></div>
+                  <div><p className="text-2xl font-bold">{String(balance.earned).replace('.', ',')}</p><p className="text-xs text-muted-foreground">del año</p></div>
                   <div><p className="text-2xl font-bold">{String(balance.used).replace('.', ',')}</p><p className="text-xs text-muted-foreground">usados</p></div>
                   <div><p className="text-2xl font-bold">{String(balance.available).replace('.', ',')}</p><p className="text-xs text-muted-foreground">disponibles</p></div>
                   <div>
@@ -124,7 +124,7 @@ export function LeaveReviewDialog({ request, open, onOpenChange, worker, allRequ
               ) : (
                 <p className="text-sm text-muted-foreground">Sin fecha de ingreso registrada. Complétala en la pestaña “Saldos” para calcular sus días.</p>
               )}
-              <p className="text-xs text-muted-foreground mt-2">Antigüedad: {seniorityText(worker?.hire_date)}</p>
+              <p className="text-xs text-muted-foreground mt-2">Antigüedad: {seniorityText(worker?.hire_date)}{balance.renewsOn && ` · La cuenta se renueva el ${fmtYmd(balance.renewsOn)}`}</p>
               {needsYear && balance.hasHireDate && (
                 <p className="mt-2 text-sm text-amber-800 flex items-center gap-1.5">
                   <AlertTriangle className="h-4 w-4" /> Aún no cumple 1 año de antigüedad (requisito para vacaciones).

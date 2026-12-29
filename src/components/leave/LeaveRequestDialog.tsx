@@ -10,7 +10,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { useCreateLeave } from '@/hooks/useLeave';
 import { SignaturePad } from '@/components/requests/SignaturePad';
 import {
-  businessDays, computeBalance, fmtDays, formatRut, isValidRut, permitDaysFromHours, todayYmd,
+  businessDays, computeBalance, fmtDays, formatRut, isValidRut, permitDaysFromHours, todayYmd, ymdToDate, fmtYmd,
   type Balance, type LeaveDiscount, type LeaveKind, type LeaveRequest, type WorkerData,
 } from './leaveUtils';
 
@@ -68,7 +68,11 @@ export function LeaveRequestDialog({ open, onOpenChange, worker, myRequests }: P
     if (vacFrom && vacTo) setVacDays(businessDays(vacFrom, vacTo));
   }, [vacFrom, vacTo]);
 
-  const balance: Balance = useMemo(() => computeBalance(worker, myRequests), [worker, myRequests]);
+  const balance: Balance = useMemo(() => {
+    // El saldo es el del año laboral en que cae lo que se pide
+    const day = kind === 'vacaciones' ? vacFrom : permitDate;
+    return computeBalance(worker, myRequests, day ? ymdToDate(day) : undefined);
+  }, [worker, myRequests, kind, vacFrom, permitDate]);
 
   const days =
     kind === 'vacaciones' ? vacDays
@@ -242,6 +246,7 @@ export function LeaveRequestDialog({ open, onOpenChange, worker, myRequests }: P
                 Disponibles: <strong>{fmtDays(balance.available)}</strong>
                 {balance.pending > 0 && <> · Por aprobar: {fmtDays(balance.pending)}</>}
                 {usesVacation && <> · Con esta solicitud quedarían <strong className={after < 0 ? 'text-red-700' : ''}>{fmtDays(after)}</strong></>}
+                {balance.renewsOn && <span className="block mt-1 text-muted-foreground">Tu cuenta se renueva el {fmtYmd(balance.renewsOn)}. Los días que no uses no se acumulan.</span>}
               </p>
             ) : (
               <p className="text-sm text-muted-foreground">Aún no está registrada tu fecha de ingreso. El administrador la completará para calcular tu saldo.</p>
