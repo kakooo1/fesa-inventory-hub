@@ -7,11 +7,13 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { cn } from '@/lib/utils';
 import { supabase } from '@/integrations/supabase/client';
 
-type Target = 'material' | 'epp' | 'clothing';
+type Target = 'material' | 'epp' | 'clothing' | 'tool';
 
 interface ParsedRow {
   name: string;
   quantity: number;
+  /** La planilla no trae la cantidad (o puso el precio en su lugar): se usa la que ya hay, o 1. */
+  noQty?: boolean;
   subcategory: string;
   /** Datos de Relbase que aquí no se manejan (código, ubicación, tipo, costos…) */
   relbase?: Record<string, string | number | Record<string, number>>;
@@ -26,7 +28,12 @@ interface Group {
 
 interface Existing { name: string; category: string; available_quantity: number }
 
-const TARGET_LABEL: Record<Target, string> = { material: 'Materiales', epp: 'EPP', clothing: 'Ropa' };
+const TARGET_LABEL: Record<Target, string> = { material: 'Materiales', epp: 'EPP', clothing: 'Ropa', tool: 'Herramientas' };
+
+/** Nadie tiene mil herramientas iguales: un número así en "Stock" es el precio. */
+const TOOL_PRICE_FROM = 1000;
+/** Con una planilla más antigua que esto, el stock de los materiales ya cambió. */
+const OLD_DAYS = 2;
 
 /** Categorías de Relbase que no son productos de bodega (personas, horas hombre, vehículos…). */
 const OFF_BY_DEFAULT = new Set(['PERSONAL FESA', 'VEHICULOS FESA', 'PROVEEDORES', 'COMBUSTIBLE']);
@@ -38,6 +45,7 @@ function targetFor(sub: string): Target {
   const s = norm(sub);
   if (s === 'EPP') return 'epp';
   if (s === 'VESTUARIO' || s === 'ROPA') return 'clothing';
+  if (s.startsWith('HERRAMIENTA')) return 'tool';
   return 'material';
 }
 
@@ -49,7 +57,7 @@ function fmt(n: number) {
  * Lee la planilla "Stock actual" que exporta Relbase.
  * Solo usa las columnas Categoría, Producto y Stock disponible; el resto se ignora.
  */
-async function parseRelbase(file: File): Promise<ParsedRow[]> {
+async function parseRelbase(file: File): Promise<{ rows: ParsedRow[]; date: Date | null }> {
   const XLSX = await import('xlsx');
   const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
   const sheetName = wb.SheetNames.find(n => norm(n) === 'STOCK ACTUAL') || wb.SheetNames[0];
@@ -63,7 +71,6 @@ async function parseRelbase(file: File): Promise<ParsedRow[]> {
   const iCat = col('CATEGORIA');
   let iQty = col('STOCK DISPONIBLE');
   if (iQty < 0) iQty = header.findIndex(h => h.startsWith('STOCK') || h === 'CANTIDAD');
-  if (iQty < 0) throw new Error('No encontré la columna "Stock disponible".');
 
   // Columnas de Relbase que se guardan tal cual para poder armar planillas que Relbase entienda.
   const KEEP = new Set(['UBICACION', 'TIPO', 'CODIGO', 'ESTADO', 'CODIGO BARRA', 'COSTO PROMEDIO', 'PRECIO NETO', 'ULTIMO COSTO PROMEDIO']);
@@ -79,12 +86,19 @@ async function parseRelbase(file: File): Promise<ParsedRow[]> {
         .map(c => ({ key: String(rawHeader[c.i]), i: c.i }))
     : [];
 
+  // "Fecha: 20-10-2026" sobre la tabla
+  const dm = grid.slice(0, headerIdx).flat().map(c => String(c ?? '').match(/(\d{2})-(\d{2})-(\d{4})/)).find(Boolean);
+  const date = dm ? new Date(Number(dm[3]), Number(dm[2]) - 1, Number(dm[1])) : null;
+
   const out: ParsedRow[] = [];
   for (const r of grid.slice(headerIdx + 1)) {
     if (!Array.isArray(r)) continue;
     const name = r[iProd] == null ? '' : String(r[iProd]).replace(/\s+/g, ' ').trim();
     if (!name) continue;
-    const raw = r[iQty];
+    const subcategory = iCat >= 0 && r[iCat] != null ? String(r[iCat]).trim() : '';
+    const isTool = targetFor(subcategory) === 'tool';
+    if (iQty < 0 && !isTool) continue; // sin cantidad solo se pueden cargar herramientas
+    const raw = iQty < 0 ? null : r[iQty];
     const q = typeof raw === 'number' ? raw : parseFloat(String(raw ?? '0').replace(/\./g, '').replace(',', '.'));
     const relbase: Record<string, string | number | Record<string, number>> = {};
     for (const c of keepCols) {
@@ -98,15 +112,18 @@ async function parseRelbase(file: File): Promise<ParsedRow[]> {
       if (typeof v === 'number' && v !== 0) bodegas[b.key] = v;
     }
     if (Object.keys(bodegas).length) relbase['Bodegas'] = bodegas;
+    const noQty = isTool && (raw == null || raw === '' || isNaN(q) || q >= TOOL_PRICE_FROM);
+    if (noQty && q >= TOOL_PRICE_FROM) relbase['Valor referencia'] = q;
     out.push({
       name,
       relbase: Object.keys(relbase).length ? relbase : undefined,
-      quantity: Math.max(0, Math.round((isNaN(q) ? 0 : q) * 1000) / 1000),
-      subcategory: iCat >= 0 && r[iCat] != null ? String(r[iCat]).trim() : '',
+      quantity: noQty ? 1 : Math.max(0, Math.round((isNaN(q) ? 0 : q) * 1000) / 1000),
+      noQty,
+      subcategory,
     });
   }
-  if (!out.length) throw new Error('La planilla no tiene productos.');
-  return out;
+  if (!out.length) throw new Error(iQty < 0 ? 'No encontré la columna "Stock disponible".' : 'La planilla no tiene productos.');
+  return { rows: out, date };
 }
 
 export function RelbaseImport() {
@@ -115,6 +132,7 @@ export function RelbaseImport() {
   const [fileName, setFileName] = useState('');
   const [groups, setGroups] = useState<Group[] | null>(null);
   const [existing, setExisting] = useState<Map<string, number>>(new Map());
+  const [oldDate, setOldDate] = useState<Date | null>(null);
   const [reading, setReading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [done, setDone] = useState<{ created: number; updated: number; unchanged: number } | null>(null);
@@ -127,14 +145,15 @@ export function RelbaseImport() {
     setReading(true);
     setDone(null);
     try {
-      const rows = await parseRelbase(file);
+      const { rows, date } = await parseRelbase(file);
+      const old = !!date && Date.now() - date.getTime() > (OLD_DAYS + 1) * 86400000;
       const bySub = new Map<string, ParsedRow[]>();
       rows.forEach(r => {
         const k = r.subcategory || 'SIN CATEGORÍA';
         bySub.set(k, [...(bySub.get(k) || []), r]);
       });
       const gs: Group[] = [...bySub.entries()]
-        .map(([sub, rs]) => ({ subcategory: sub, target: targetFor(sub), rows: rs, enabled: !OFF_BY_DEFAULT.has(norm(sub)) }))
+        .map(([sub, rs]) => ({ subcategory: sub, target: targetFor(sub), rows: rs, enabled: !OFF_BY_DEFAULT.has(norm(sub)) && (!old || targetFor(sub) === 'tool') }))
         .sort((a, b) => b.rows.length - a.rows.length);
 
       const { data, error } = await supabase
@@ -145,7 +164,13 @@ export function RelbaseImport() {
       const m = new Map<string, number>();
       (data as Existing[] | null || []).forEach(it => m.set(`${it.category}|${nameKey(it.name)}`, Number(it.available_quantity)));
 
+      // Herramientas sin cantidad en la planilla: se mantiene la que ya está cargada
+      gs.forEach(g => g.rows.forEach(r => {
+        if (r.noQty) r.quantity = m.get(`${g.target}|${nameKey(r.name)}`) ?? 1;
+      }));
+
       setExisting(m);
+      setOldDate(old ? date : null);
       setGroups(gs);
       setFileName(file.name);
     } catch (err) {
@@ -169,9 +194,15 @@ export function RelbaseImport() {
     return s;
   }, [groups, existing]);
 
+  const setQty = (sub: string, name: string, v: string) => {
+    const n = Math.max(0, Math.floor(Number(v) || 0));
+    setGroups(gs => gs!.map(g => (g.subcategory !== sub ? g : { ...g, rows: g.rows.map(r => (r.name === name ? { ...r, quantity: n } : r)) })));
+  };
+  const toolsNoQty = groups?.some(g => g.enabled && g.rows.some(r => r.noQty)) ?? false;
+
   const apply = async () => {
     if (!groups) return;
-    const rows = groups.filter(g => g.enabled).flatMap(g => g.rows.map(r => ({ ...r, category: g.target })));
+    const rows = groups.filter(g => g.enabled).flatMap(g => g.rows.map(({ noQty: _n, ...r }) => ({ ...r, category: g.target })));
     if (!rows.length) return;
     setSaving(true);
     try {
@@ -200,7 +231,7 @@ export function RelbaseImport() {
         <CardTitle className="flex items-center gap-2"><FileSpreadsheet className="h-5 w-5 text-green-700" /> Cargar planilla de Relbase</CardTitle>
         <CardDescription>
           Sube el Excel <strong>“Stock actual”</strong> tal como lo descargas de Relbase (Bodega FESA o EPP y Vestuario).
-          Se toma solo <strong>Categoría, Producto y Stock disponible</strong>. Si el producto ya existe se actualiza su stock; si no, se crea.
+          Se toma solo <strong>Categoría, Producto y Stock disponible</strong>. Si el producto ya existe se actualiza su stock; si no, se crea. Lo que diga <strong>HERRAMIENTAS</strong> entra a Herramientas.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -228,6 +259,18 @@ export function RelbaseImport() {
               <Button variant="ghost" size="sm" onClick={reset} disabled={saving}><X className="h-4 w-4" /></Button>
             </div>
 
+            {oldDate && (
+              <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-base text-amber-900" role="alert">
+                <strong>Esta planilla es del {oldDate.toLocaleDateString('es-CL')}.</strong> Los materiales quedaron sin marcar para no volver a un stock antiguo.
+                Márcalos solo si estás seguro.
+              </p>
+            )}
+            {toolsNoQty && (
+              <p className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-base text-blue-900">
+                Las herramientas vienen sin cantidad (el número de la planilla es el precio). Revisa abajo cuántas hay de cada una en bodega.
+              </p>
+            )}
+
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
               {groups.map((g, i) => (
                 <label
@@ -254,7 +297,7 @@ export function RelbaseImport() {
               <div className="rounded-lg bg-muted p-3"><p className="text-2xl font-bold">{summary.iguales}</p><p className="text-xs">sin cambios</p></div>
             </div>
 
-            <details className="text-sm">
+            <details className="text-sm" open={toolsNoQty || undefined}>
               <summary className="cursor-pointer text-muted-foreground">Ver productos</summary>
               <div className="max-h-72 overflow-auto mt-2 border rounded-lg">
                 <table className="w-full text-xs">
@@ -267,7 +310,13 @@ export function RelbaseImport() {
                           <td className="p-2">{r.name}</td>
                           <td className="p-2 text-muted-foreground">{g.subcategory}</td>
                           <td className="p-2 text-right">{prev === undefined ? <span className="text-green-700">nuevo</span> : fmt(prev)}</td>
-                          <td className={cn('p-2 text-right font-medium', prev !== undefined && prev !== r.quantity && 'text-blue-700')}>{fmt(r.quantity)}</td>
+                          <td className={cn('p-2 text-right font-medium', prev !== undefined && prev !== r.quantity && 'text-blue-700')}>
+                            {g.target === 'tool' ? (
+                              <input type="number" min={0} inputMode="numeric" aria-label={`Cantidad de ${r.name}`} value={r.quantity}
+                                onChange={(e) => setQty(g.subcategory, r.name, e.target.value)}
+                                className="w-20 h-10 rounded-md border-2 border-input bg-background px-2 text-right text-base" />
+                            ) : fmt(r.quantity)}
+                          </td>
                         </tr>
                       );
                     }))}
