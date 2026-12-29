@@ -1,3 +1,4 @@
+import { jsPDF } from 'jspdf'; // incluido en la página: así nunca falta al hacer el comprobante
 import { showPdf } from '@/lib/pdfPreview';
 import fesaLogo from '@/assets/fesa-logo.png';
 import { DISCOUNT_LABELS, folioText, ymdToDate, type LeaveRequest, type LeaveDiscount } from './leaveUtils';
@@ -26,7 +27,6 @@ async function loadImage(src: string) {
 
 /** PDF con el mismo formato que la hoja "Solicitud de permiso - ausencia laboral y/o vacaciones". */
 export async function downloadLeavePdf(r: LeaveRequest) {
-  const { jsPDF } = await import('jspdf');
   const doc = new jsPDF({ unit: 'mm', format: 'letter' });
   const W = doc.internal.pageSize.getWidth();
   const M = 18;
