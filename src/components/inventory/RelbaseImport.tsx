@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { CheckCircle2, FileSpreadsheet, Loader2, RefreshCw, Upload, X } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
+import { NumberInput } from '@/components/ui/number-input';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
@@ -194,8 +195,7 @@ export function RelbaseImport() {
     return s;
   }, [groups, existing]);
 
-  const setQty = (sub: string, name: string, v: string) => {
-    const n = Math.max(0, Math.floor(Number(v) || 0));
+  const setQty = (sub: string, name: string, n: number) => {
     setGroups(gs => gs!.map(g => (g.subcategory !== sub ? g : { ...g, rows: g.rows.map(r => (r.name === name ? { ...r, quantity: n } : r)) })));
   };
   const toolsNoQty = groups?.some(g => g.enabled && g.rows.some(r => r.noQty)) ?? false;
@@ -204,6 +204,8 @@ export function RelbaseImport() {
     if (!groups) return;
     const rows = groups.filter(g => g.enabled).flatMap(g => g.rows.map(({ noQty: _n, ...r }) => ({ ...r, category: g.target })));
     if (!rows.length) return;
+    const blank = rows.find(r => !Number.isFinite(r.quantity));
+    if (blank) { toast.error(`Falta la cantidad de ${blank.name}`); return; }
     setSaving(true);
     try {
       const total = { created: 0, updated: 0, unchanged: 0 };
@@ -312,9 +314,9 @@ export function RelbaseImport() {
                           <td className="p-2 text-right">{prev === undefined ? <span className="text-green-700">nuevo</span> : fmt(prev)}</td>
                           <td className={cn('p-2 text-right font-medium', prev !== undefined && prev !== r.quantity && 'text-blue-700')}>
                             {g.target === 'tool' ? (
-                              <input type="number" min={0} inputMode="numeric" aria-label={`Cantidad de ${r.name}`} value={r.quantity}
-                                onChange={(e) => setQty(g.subcategory, r.name, e.target.value)}
-                                className="w-20 h-10 rounded-md border-2 border-input bg-background px-2 text-right text-base" />
+                              <NumberInput aria-label={`Cantidad de ${r.name}`} value={r.quantity}
+                                onChange={(n) => setQty(g.subcategory, r.name, n)}
+                                className="w-20 h-10 ml-auto px-2 text-right text-base" />
                             ) : fmt(r.quantity)}
                           </td>
                         </tr>
