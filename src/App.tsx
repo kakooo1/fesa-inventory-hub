@@ -22,7 +22,6 @@ import Notifications from "./pages/Notifications";
 import HistoryPage from "./pages/History";
 import LeavePage from "./pages/Leave";
 import FuelPage from "./pages/Fuel";
-import FuelRequestPage from "./pages/FuelRequest";
 import UsersPage from "./pages/Users";
 import Login from "./pages/Login";
 import { PdfPreview } from "@/components/PdfPreview";
@@ -203,11 +202,7 @@ function AppRoutes() {
       />
       <Route
         path="/fuel-request"
-        element={
-          <ProtectedRoute>
-            <FuelRequestPage />
-          </ProtectedRoute>
-        }
+        element={<Navigate to="/" replace />}
       />
       <Route
         path="/leave"
