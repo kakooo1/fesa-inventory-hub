@@ -190,6 +190,12 @@ export function useUpdateInventoryItem() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async ({ id, ...item }: Partial<InventoryItem> & { id: string }) => {
+      let before: number | null = null;
+      if (item.available_quantity !== undefined) {
+        const { data: prev, error: prevError } = await supabase.from('inventory_items').select('available_quantity').eq('id', id).single();
+        if (prevError) throw prevError;
+        before = Number(prev.available_quantity);
+      }
       const { data, error } = await supabase
         .from('inventory_items')
         .update(item)
@@ -197,9 +203,23 @@ export function useUpdateInventoryItem() {
         .select()
         .single();
       if (error) throw error;
+      const after = Number(data.available_quantity);
+      if (before !== null && after !== before) {
+        // Deja registro de quién cambió el stock a mano
+        await supabase.from('stock_history').insert({
+          material_id: id,
+          quantity_change: Math.round((after - before) * 1000) / 1000,
+          previous_quantity: before,
+          new_quantity: after,
+          change_type: 'adjustment',
+          changed_by: (await supabase.auth.getUser()).data.user?.id ?? null,
+          notes: 'Stock corregido a mano',
+        } as never);
+      }
       return data;
     },
     onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['stock-history'] });
       queryClient.invalidateQueries({ queryKey: ['inventory-items'] });
       toast.success('Artículo actualizado');
     },
