@@ -93,7 +93,7 @@ export default function Materials() {
             <span className={isLow ? 'text-destructive font-semibold' : 'font-medium'}>
               {fmtQty(item.available_quantity)}
             </span>
-            <span className="text-muted-foreground">/ {fmtQty(item.quantity)} {item.unit}</span>
+            <span className="text-muted-foreground">{item.unit}</span>
           </div>
         );
       }

@@ -80,9 +80,6 @@ export default function EPP() {
             <span className={isLow ? 'text-destructive font-semibold' : 'font-medium'}>
               {item.available_quantity}
             </span>
-            <span className="text-sm text-muted-foreground">
-              / {item.quantity}
-            </span>
           </div>
         );
       }

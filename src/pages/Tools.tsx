@@ -7,7 +7,7 @@ import { StatusBadge } from '@/components/ui/status-badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useInventoryItems, useDeleteInventoryItem, InventoryItem } from '@/hooks/useDatabase';
+import { useInventoryItems, useDeleteInventoryItem, useLoans, InventoryItem } from '@/hooks/useDatabase';
 import { useAuth } from '@/contexts/AuthContext';
 import { ItemFormDialog } from '@/components/inventory/ItemFormDialog';
 import {
@@ -24,6 +24,9 @@ import {
 export default function Tools() {
   const { userProfile } = useAuth();
   const { data: items = [], isLoading } = useInventoryItems('tool');
+  const { data: loans = [] } = useLoans();
+  // Prestadas = préstamos sin devolver (el stock muestra solo lo que queda en bodega)
+  const lentOf = (id: string) => loans.filter(l => l.item_id === id && !l.returned_at).reduce((s, l) => s + Number(l.quantity), 0);
   const deleteItem = useDeleteInventoryItem();
   
   const [search, setSearch] = useState('');
@@ -72,15 +75,14 @@ export default function Tools() {
     },
     { 
       key: 'stock', 
-      header: 'Disponibilidad',
+      header: 'Stock',
       render: (item) => {
-        const borrowed = item.quantity - item.available_quantity;
+        const borrowed = lentOf(item.id);
         return (
           <div className="flex items-center gap-2">
             <span className="font-medium">{item.available_quantity}</span>
-            <span className="text-muted-foreground">/ {item.quantity}</span>
             {borrowed > 0 && (
-              <span className="text-xs text-warning">({borrowed} prestadas)</span>
+              <span className="text-xs text-warning">({borrowed} {borrowed === 1 ? 'prestada' : 'prestadas'})</span>
             )}
           </div>
         );
@@ -90,11 +92,11 @@ export default function Tools() {
       key: 'status', 
       header: 'Estado',
       render: (item) => {
-        const allBorrowed = item.available_quantity === 0;
-        const someBorrowed = item.available_quantity < item.quantity;
+        const none = Number(item.available_quantity) <= 0;
+        const lent = lentOf(item.id) > 0;
         return (
-          <StatusBadge status={allBorrowed ? 'danger' : someBorrowed ? 'warning' : 'success'}>
-            {allBorrowed ? 'No disponible' : someBorrowed ? 'Parcialmente disponible' : 'Disponible'}
+          <StatusBadge status={!none ? 'success' : lent ? 'warning' : 'danger'}>
+            {!none ? 'Disponible' : lent ? 'Prestada' : 'Sin stock'}
           </StatusBadge>
         );
       }

@@ -38,7 +38,7 @@ export default function Dashboard() {
     { key: 'stock', header: 'Stock', render: (item) => (
       <div className="flex items-center gap-2">
         <span className="font-semibold text-destructive">{item.available_quantity}</span>
-        <span className="text-muted-foreground">/ {item.quantity} {item.unit}</span>
+        <span className="text-muted-foreground">{item.unit}</span>
       </div>
     )},
   ];
