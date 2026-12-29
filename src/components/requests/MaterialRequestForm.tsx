@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { NumberInput } from '@/components/ui/number-input';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -99,7 +100,7 @@ export const MaterialRequestForm: React.FC<MaterialRequestFormProps> = ({
       return;
     }
     if (chosen.some(item => !isGas(item) && !(item.quantity_requested >= 1))) {
-      alert('La cantidad debe ser 1 o más');
+      alert('Escribe la cantidad de cada producto (1 o más)');
       return;
     }
 
@@ -222,11 +223,9 @@ export const MaterialRequestForm: React.FC<MaterialRequestFormProps> = ({
                           onChange={(kg) => updateItem(index, { quantity_requested: kg })}
                         />
                       ) : (
-                      <Input
-                        type="number"
-                        min={1}
+                      <NumberInput
                         value={item.quantity_requested}
-                        onChange={(e) => updateItem(index, { quantity_requested: parseInt(e.target.value) || 1 })}
+                        onChange={(n) => updateItem(index, { quantity_requested: n })}
                         placeholder="Cantidad"
                         aria-label="Cantidad"
                         className="h-11 text-base"
