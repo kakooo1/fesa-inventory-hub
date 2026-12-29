@@ -52,7 +52,4 @@ export function startAutoUpdate() {
     else if (Date.now() - lastCheck > CHECK_MS) check();
   }, 20_000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
-
-  // Dejar listo lo del comprobante desde el principio, así no depende de internet ni de la versión al entregar
-  setTimeout(() => { import('jspdf').catch(() => undefined); }, 4000);
 }
