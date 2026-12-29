@@ -1,3 +1,4 @@
+import { jsPDF } from 'jspdf'; // incluido en la página: así nunca falta al hacer el comprobante
 import { showPdf } from '@/lib/pdfPreview';
 import fesaLogo from '@/assets/fesa-logo.png';
 
@@ -57,7 +58,6 @@ async function loadImage(src: string): Promise<{ data: string; w: number; h: num
 
 /** Genera el comprobante de entrega y lo muestra en pantalla (tamaño carta). */
 export async function showDeliveryReceipt(d: ReceiptData) {
-  const { jsPDF } = await import('jspdf');
   const doc = new jsPDF({ unit: 'mm', format: 'letter' });
   const W = doc.internal.pageSize.getWidth();
   const H = doc.internal.pageSize.getHeight();
