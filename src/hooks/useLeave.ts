@@ -6,6 +6,8 @@ import {
   computeBalance,
   describeLeave,
   fmtDays,
+  leaveStart,
+  ymdToDate,
   folioText,
   type LeaveDiscount,
   type LeaveKind,
@@ -13,7 +15,7 @@ import {
   type WorkerData,
 } from '@/components/leave/leaveUtils';
 
-const WORKER_FIELDS = 'user_id, name, username, rut, hire_date, vacation_days_per_year, vacation_adjustment, active';
+const WORKER_FIELDS = 'user_id, name, username, rut, hire_date, vacation_days_per_year, vacation_adjustment, vacation_adjustment_set_on, active';
 
 /** Solicitudes de permiso: el admin ve todas; los demás, solo las suyas (lo filtra la base). */
 export function useLeaveRequests() {
@@ -92,7 +94,7 @@ export function useCreateLeave() {
         supabase.from('profiles').select(WORKER_FIELDS).eq('user_id', n.requesterId).maybeSingle(),
         supabase.from('leave_requests' as never).select('*').eq('requester_id' as never, n.requesterId as never),
       ]);
-      const bal = computeBalance(worker as unknown as WorkerData, (all || []) as unknown as LeaveRequest[]);
+      const bal = computeBalance(worker as unknown as WorkerData, (all || []) as unknown as LeaveRequest[], ymdToDate(leaveStart(created)));
       const saldo = bal.hasHireDate
         ? `Saldo de vacaciones: ${fmtDays(bal.available)}${created.days > 0 ? `, quedaría en ${fmtDays(bal.available - created.days)}` : ''}.`
         : 'Sin fecha de ingreso registrada: no se puede calcular su saldo.';
