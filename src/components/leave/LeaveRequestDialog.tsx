@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { CalendarDays, Clock, Loader2 } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { NumberInput } from '@/components/ui/number-input';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -75,7 +76,7 @@ export function LeaveRequestDialog({ open, onOpenChange, worker, myRequests }: P
   }, [worker, myRequests, kind, vacFrom, permitDate]);
 
   const days =
-    kind === 'vacaciones' ? vacDays
+    kind === 'vacaciones' ? (vacDays || 0)
     : discount === 'vacaciones' ? (fullDay ? 1 : permitDaysFromHours(hourFrom, hourTo))
     : 0;
 
@@ -88,7 +89,7 @@ export function LeaveRequestDialog({ open, onOpenChange, worker, myRequests }: P
   } else {
     if (!vacFrom || !vacTo) problems.push('fechas de vacaciones');
     else if (vacTo < vacFrom) problems.push('fechas (el "al" debe ser después del "del")');
-    if (vacDays <= 0) problems.push('cantidad de días');
+    if (!(vacDays > 0)) problems.push('cantidad de días');
   }
   if (!signature) problems.push('tu firma');
 
@@ -223,7 +224,7 @@ export function LeaveRequestDialog({ open, onOpenChange, worker, myRequests }: P
               </div>
               <div className="max-w-[220px]">
                 <Label htmlFor="lv-days">Días hábiles</Label>
-                <Input id="lv-days" type="number" min={0.5} step={0.5} value={vacDays} onChange={(e) => setVacDays(Number(e.target.value))} className="h-11 text-base" />
+                <NumberInput id="lv-days" decimal value={vacDays} onChange={setVacDays} className="h-11 text-base" />
                 <p className="text-xs text-muted-foreground mt-1">Se calcula de lunes a viernes. Si hay feriados, corrígelo.</p>
               </div>
               {!balance.oneYear && balance.hasHireDate && (

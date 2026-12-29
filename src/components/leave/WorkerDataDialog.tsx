@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { NumberInput } from '@/components/ui/number-input';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -34,8 +35,8 @@ export function WorkerDataDialog({ worker, open, onOpenChange }: { worker: Worke
       userId: worker.user_id,
       rut: rut ? formatRut(rut) : null,
       hireDate: hire || null,
-      perYear,
-      adjustment: adj,
+      perYear: Number.isFinite(perYear) ? perYear : 15,
+      adjustment: adj || 0,
     });
     onOpenChange(false);
   };
@@ -60,11 +61,11 @@ export function WorkerDataDialog({ worker, open, onOpenChange }: { worker: Worke
           <div className="grid grid-cols-2 gap-3">
             <div>
               <Label htmlFor="wd-year">Días de vacaciones por año</Label>
-              <Input id="wd-year" type="number" min={0} step={0.5} value={perYear} onChange={(e) => setPerYear(Number(e.target.value))} className="h-11" />
+              <NumberInput id="wd-year" decimal value={perYear} onChange={setPerYear} className="h-11" />
             </div>
             <div>
               <Label htmlFor="wd-adj">Ajuste de este año (días)</Label>
-              <Input id="wd-adj" type="number" step={0.5} value={adj} onChange={(e) => setAdj(Number(e.target.value))} className="h-11" />
+              <NumberInput id="wd-adj" decimal negative value={adj} onChange={setAdj} className="h-11" />
             </div>
           </div>
           <p className="text-xs text-muted-foreground">
