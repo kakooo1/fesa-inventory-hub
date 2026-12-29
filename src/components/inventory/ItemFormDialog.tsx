@@ -63,7 +63,7 @@ export function ItemFormDialog({ open, onOpenChange, category, item }: ItemFormD
     if (item) {
       form.reset({
         name: item.name,
-        quantity: item.quantity,
+        quantity: Number(item.available_quantity),
         unit: item.unit,
         min_stock: item.min_stock,
         location: item.location,
@@ -85,10 +85,13 @@ export function ItemFormDialog({ open, onOpenChange, category, item }: ItemFormD
 
   const onSubmit = (data: FormData) => {
     if (isEditing && item) {
-      updateItem.mutate({ 
-        id: item.id, 
-        ...data,
+      const { quantity, ...rest } = data;
+      updateItem.mutate({
+        id: item.id,
+        ...rest,
         category,
+        // Solo si lo cambiaron: así no se pisa una entrega hecha mientras tanto
+        ...(quantity !== Number(item.available_quantity) ? { available_quantity: quantity } : {}),
       });
     } else {
       createItem.mutate({
@@ -148,7 +151,7 @@ export function ItemFormDialog({ open, onOpenChange, category, item }: ItemFormD
                 name="quantity"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Cantidad</FormLabel>
+                    <FormLabel>Stock en bodega</FormLabel>
                     <FormControl>
                       <Input type="number" min="0" step="any" {...field} />
                     </FormControl>
