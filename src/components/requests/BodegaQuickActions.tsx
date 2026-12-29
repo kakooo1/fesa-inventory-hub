@@ -1,8 +1,7 @@
 import { Link } from 'react-router-dom';
-import { ClipboardList, Fuel, Hammer, PackageCheck, PackageSearch, Undo2 } from 'lucide-react';
+import { ClipboardList, Fuel, Hammer, PackageCheck, PackageSearch, Truck, Undo2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useLoans, useMaterialRequests } from '@/hooks/useDatabase';
-import { useFuelRequests } from '@/hooks/useFuel';
 import { cylinderOut } from '@/lib/refrigerant';
 import { usePendingReturns } from '@/hooks/useSurplus';
 
@@ -10,7 +9,6 @@ import { usePendingReturns } from '@/hooks/useSurplus';
 export function BodegaQuickActions() {
   const { data: requests = [] } = useMaterialRequests();
   const { data: loans = [] } = useLoans();
-  const { data: fuel = [] } = useFuelRequests();
   const { data: returns = [] } = usePendingReturns();
 
   const actions = [
@@ -19,14 +17,15 @@ export function BodegaQuickActions() {
     { to: '/devoluciones', label: 'Recibir sobrante', hint: 'Y pesar bombonas', Icon: Undo2,
       n: new Set([...returns.map(r => r.request_id), ...requests.filter(r => r.status === 'returned' && r.material_request_items?.some(cylinderOut)).map(r => r.id)]).size },
     { to: '/loans', label: 'Herramientas prestadas', hint: 'Marcar devueltas', Icon: Hammer, n: loans.filter(l => !l.returned_at).length },
-    { to: '/fuel', label: 'Cargar petróleo', hint: 'Pedidos de vehículos', Icon: Fuel, n: fuel.filter(f => f.status === 'pending').length },
+    { to: '/fuel?abrir=carga', label: 'Cargar petróleo', hint: 'Descontar lo que cargó un vehículo', Icon: Fuel, n: 0 },
+    { to: '/fuel?abrir=solicitar', label: 'Solicitar petróleo', hint: 'Cuando queda poco en el estanque', Icon: Truck, n: 0 },
     { to: '/materials', label: 'Ver stock', hint: 'Buscar un material', Icon: PackageSearch, n: 0 },
   ];
 
   return (
     <section className="mb-8" aria-label="Accesos rápidos">
       <h2 className="text-2xl font-bold mb-4">Accesos rápidos</h2>
-      <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         {actions.map(({ to, label, hint, Icon, n }) => (
           <Link
             key={label}

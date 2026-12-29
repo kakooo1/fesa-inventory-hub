@@ -12,7 +12,7 @@ import { useLoans, useMaterialRequests, type MaterialRequestWithItems } from '@/
 import { cylinderOut } from '@/lib/refrigerant';
 import { MaterialRequestForm } from './MaterialRequestForm';
 import { useLeaveRequests } from '@/hooks/useLeave';
-import { useFuelRequests } from '@/hooks/useFuel';
+import { useFuelRestocks } from '@/hooks/useFuel';
 import { describeLeave } from '@/components/leave/leaveUtils';
 
 type Tone = 'wait' | 'progress' | 'ready' | 'out' | 'late' | 'rejected';
@@ -122,9 +122,6 @@ export function MyRequestsPanel({ hideActions = false }: { hideActions?: boolean
           <p className="text-base text-muted-foreground">Aquí ves en qué va cada cosa que pediste.</p>
         </div>
         {!hideActions && <div className="flex flex-col sm:flex-row gap-2">
-          <Button asChild variant="outline" size="lg" className="h-12 text-base gap-2">
-            <Link to="/fuel-request"><Fuel className="h-5 w-5" /> Pedir petróleo</Link>
-          </Button>
           <Button onClick={() => { setFormMode('tool'); setFormOpen(true); }} variant="outline" size="lg" className="h-12 text-base gap-2">
             <Wrench className="h-5 w-5" />
             Pedir herramientas
@@ -212,7 +209,7 @@ export function StaffRequestsPanel() {
   const { data: leaves = [] } = useLeaveRequests();
   const pendingLeaves = leaves.filter(l => l.status === 'pending');
   const adminLike = role === 'admin' || role === 'secretaria';
-  const { data: fuelReqs = [] } = useFuelRequests();
+  const { data: fuelReqs = [] } = useFuelRestocks();
   const pendingFuel = fuelReqs.filter(f => f.status === 'pending');
   const monthAgo = Date.now() - 30 * 86400000;
   const approvedLeavesMonth = leaves.filter(l => l.status === 'approved' && l.decided_at && new Date(l.decided_at).getTime() > monthAgo);
@@ -241,7 +238,7 @@ export function StaffRequestsPanel() {
     (role === 'admin' || role === 'secretaria') && { n: pendingLeaves.length, label: 'Permisos por aprobar', hint: 'Permisos y vacaciones', tone: 'wait' as Tone, Icon: CalendarDays, href: '/leave' },
     { n: preparing.length, label: 'En preparación', hint: role === 'bodeguero' ? 'Debes prepararlas' : 'Bodega las está preparando', tone: 'progress' as Tone, Icon: PackageCheck },
     { n: ready.length, label: 'Listas para entregar', hint: 'Esperan que las retiren', tone: 'ready' as Tone, Icon: CheckCircle2 },
-    (adminLike || role === 'bodeguero') && { n: pendingFuel.length, label: 'Petróleo por cargar', hint: 'Pedidos de técnicos y supervisores', tone: 'progress' as Tone, Icon: Fuel, href: '/fuel' },
+    adminLike && { n: pendingFuel.length, label: 'Petróleo por aprobar', hint: 'Cargas que solicitó bodega', tone: 'wait' as Tone, Icon: Fuel, href: '/fuel?tab=compras' },
     { n: lateLoans.length, label: 'Devoluciones atrasadas', hint: 'Herramientas fuera de plazo', tone: 'late' as Tone, Icon: AlertTriangle },
     adminLike && { n: approvedMonth.length, label: 'Aprobadas (30 días)', hint: 'Solicitudes de materiales', tone: 'ready' as Tone, Icon: ThumbsUp, href: '/history' },
     adminLike && { n: approvedLeavesMonth.length, label: 'Permisos aprobados', hint: 'Últimos 30 días', tone: 'ready' as Tone, Icon: CalendarCheck, href: '/leave' },
