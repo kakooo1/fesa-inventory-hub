@@ -15,7 +15,7 @@ import { LeaveRequestDialog } from '@/components/leave/LeaveRequestDialog';
 import { LeaveReviewDialog } from '@/components/leave/LeaveReviewDialog';
 import { WorkerDataDialog } from '@/components/leave/WorkerDataDialog';
 import {
-  computeBalance, describeLeave, fmtDays, folioText, seniorityText, STATUS_INFO,
+  computeBalance, fmtYmd, describeLeave, fmtDays, folioText, seniorityText, STATUS_INFO,
   type LeaveRequest, type WorkerData,
 } from '@/components/leave/leaveUtils';
 
@@ -97,12 +97,12 @@ export default function LeavePage() {
         <div className="rounded-xl border-2 border-primary/30 bg-primary/5 p-4">
           <p className="text-sm font-semibold">Mis vacaciones disponibles</p>
           <p className="text-4xl font-bold mt-1">{myBalance.hasHireDate ? String(myBalance.available).replace('.', ',') : '—'}</p>
-          <p className="text-xs text-muted-foreground">{myBalance.hasHireDate ? 'días hábiles' : 'falta tu fecha de ingreso'}</p>
+          <p className="text-xs text-muted-foreground">{myBalance.renewsOn ? `Se renuevan el ${fmtYmd(myBalance.renewsOn)}. No se acumulan.` : 'falta tu fecha de ingreso'}</p>
         </div>
         <div className="rounded-xl border p-4">
           <p className="text-sm font-semibold">Usados</p>
           <p className="text-4xl font-bold mt-1">{String(myBalance.used).replace('.', ',')}</p>
-          <p className="text-xs text-muted-foreground">días aprobados</p>
+          <p className="text-xs text-muted-foreground">días aprobados este año</p>
         </div>
         <div className="rounded-xl border p-4">
           <p className="text-sm font-semibold">Por aprobar</p>
@@ -152,10 +152,11 @@ export default function LeavePage() {
                       <th className="px-3 py-2.5 text-left font-medium">Trabajador</th>
                       <th className="px-3 py-2.5 text-left font-medium">RUT</th>
                       <th className="px-3 py-2.5 text-left font-medium">Antigüedad</th>
-                      <th className="px-3 py-2.5 text-right font-medium">Ganados</th>
+                      <th className="px-3 py-2.5 text-right font-medium">Del año</th>
                       <th className="px-3 py-2.5 text-right font-medium">Usados</th>
                       <th className="px-3 py-2.5 text-right font-medium">Por aprobar</th>
                       <th className="px-3 py-2.5 text-right font-medium">Disponibles</th>
+                      <th className="px-3 py-2.5 text-left font-medium">Se renueva</th>
                       <th className="px-3 py-2.5" />
                     </tr>
                   </thead>
@@ -171,6 +172,7 @@ export default function LeavePage() {
                         <td className={cn('px-3 py-2.5 text-right font-bold', b.available < 0 && 'text-red-700')}>
                           {b.hasHireDate ? fmtDays(b.available) : '—'}
                         </td>
+                        <td className="px-3 py-2.5 whitespace-nowrap">{b.renewsOn ? fmtYmd(b.renewsOn) : '—'}</td>
                         <td className="px-3 py-2.5 text-right">
                           <Button variant="ghost" size="sm" className="gap-1" onClick={() => setEditWorker(w)}>
                             <Pencil className="h-4 w-4" /> Datos
@@ -182,7 +184,7 @@ export default function LeavePage() {
                 </table>
               </div>
               <p className="text-xs text-muted-foreground mt-2">
-                Ganados = 1,25 días por mes trabajado desde la fecha de ingreso (15 al año) + ajuste. Se descuentan las vacaciones aprobadas y los permisos aprobados con “descontar vacaciones”.
+En cada aniversario de ingreso la cuenta vuelve a los días del año (15) y lo que no se usó no se acumula. Quien aún no cumple 1 año ve lo proporcional (1,25 por mes). Se descuentan las vacaciones aprobadas y los permisos aprobados con “descontar vacaciones”.
               </p>
             </TabsContent>
           )}
