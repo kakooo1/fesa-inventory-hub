@@ -51,13 +51,15 @@ interface RequestCardProps {
   checkStock?: boolean;
   /** Dentro de una sección que ya dice en qué va, la etiqueta sobra. */
   hideStatus?: boolean;
+  /** Muestra la lista entera (al preparar, aprobar o entregar no se puede pasar nada por alto). */
+  showAll?: boolean;
   onView: () => void;
   children?: ReactNode;
 }
 
-export function RequestCard({ request: r, loans, own, checkStock, hideStatus, onView, children }: RequestCardProps) {
+export function RequestCard({ request: r, loans, own, checkStock, hideStatus, showAll, onView, children }: RequestCardProps) {
   const items = r.material_request_items || [];
-  const shown = items.length > 6 ? items.slice(0, 5) : items;
+  const shown = !showAll && items.length > 6 ? items.slice(0, 5) : items;
   const needed = neededText(r);
   const st = statusText(r, loans);
 

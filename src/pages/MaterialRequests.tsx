@@ -229,7 +229,7 @@ export default function MaterialRequests() {
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
             {rows.slice(0, limit).map(r => (
-              <RequestCard key={r.id} request={r} loans={loansOf.get(r.id) || []} own={isWorker} checkStock={mayDecide(r)} hideStatus={!['entregadas', 'mias'].includes(current.value)} onView={() => setDetailId(r.id)}>
+              <RequestCard key={r.id} request={r} loans={loansOf.get(r.id) || []} own={isWorker} showAll={!current.search} checkStock={mayDecide(r)} hideStatus={!['entregadas', 'mias'].includes(current.value)} onView={() => setDetailId(r.id)}>
                 {current.value !== 'mias' && mayDecide(r) && (
                   <>
                     <Button className="h-12 text-base gap-2 sm:flex-1 bg-green-700 hover:bg-green-800 text-white" onClick={() => setAsk({ request: r, action: 'approve' })}>
