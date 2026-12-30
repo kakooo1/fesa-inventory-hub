@@ -100,9 +100,9 @@ export default function Dashboard() {
         description="Resumen del inventario y operaciones de FESA"
       />
 
-      {userProfile?.role === 'bodeguero' && <BodegaQuickActions />}
       {userProfile?.role === 'secretaria' && <QuickActions mineHref="/material-requests?tab=mias" />}
       <StaffRequestsPanel />
+      {userProfile?.role === 'bodeguero' && <BodegaQuickActions />}
 
       {/* Stats Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">

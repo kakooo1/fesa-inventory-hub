@@ -25,6 +25,37 @@ const HELP: Record<string, Help> = {
       'Pulsa “Enviar solicitud”. Te avisaremos cuando la aprueben y cuando esté lista.',
     ],
   },
+  '/:bodega': {
+    title: 'Tu inicio',
+    steps: [
+      'Arriba, en “Te toca hacer ahora”, sale lo que está pendiente. Pulsa el botón azul de cada línea.',
+      'Si dice “¡Todo al día!”, no tienes nada pendiente.',
+      'Más abajo están los accesos rápidos para lo demás: sobrantes, petróleo y stock.',
+    ],
+  },
+  '/:jefe': {
+    title: 'Tu inicio',
+    steps: [
+      'En “Te toca hacer ahora” sale lo que espera tu respuesta. Pulsa “Revisar”.',
+      'En “Cómo va todo” ves lo que está haciendo bodega.',
+    ],
+  },
+  '/material-requests:bodega': {
+    title: 'Pedidos de bodega',
+    steps: [
+      'Pulsa “1. Preparar”. Junta lo que sale en la tarjeta y pulsa “Ya lo junté”. A la persona le llega un aviso.',
+      'Cuando venga a buscarlo, pulsa “2. Entregar” y después “Entregar y firmar”. Firman los dos.',
+      'En “3. Entregadas” queda todo guardado, con su comprobante.',
+    ],
+  },
+  '/material-requests:jefe': {
+    title: 'Solicitudes',
+    steps: [
+      'En “Por aprobar” sale lo que pidió cada persona. Si queda poco stock, te avisa en rojo.',
+      'Pulsa “Aprobar” o “Rechazar”. Si quieres, déjale un mensaje.',
+      'Para cambiar una cantidad antes de aprobar, pulsa “Ver detalle” y “Modificar solicitud”.',
+    ],
+  },
   '/devoluciones': {
     title: 'Sobrantes y bombonas',
     steps: [
@@ -70,7 +101,8 @@ export function AccessibilityButtons() {
   const [size, setSize] = useState(readTextSize);
 
   if (!userProfile) return null;
-  const help = HELP[pathname] || GENERIC;
+  const kind = userProfile.role === 'bodeguero' ? 'bodega' : userProfile.role === 'admin' || userProfile.role === 'secretaria' ? 'jefe' : '';
+  const help = HELP[`${pathname}:${kind}`] || HELP[pathname] || GENERIC;
   const level = (TEXT_SIZES as readonly number[]).indexOf(size) + 1;
 
   return (

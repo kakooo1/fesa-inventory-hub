@@ -21,7 +21,7 @@ import { cylinderOut, isRefrigerant } from '@/lib/refrigerant';
 import { SurplusDialog } from './SurplusDialog';
 import { surplusOf, useRequestReturns } from '@/hooks/useSurplus';
 import { useAuth } from '@/contexts/AuthContext';
-import { getReturnState } from './requestReturnState';
+import { statusText } from './RequestCard';
 import { showReceiptForRequest } from './receiptFromRequest';
 import { requestNo } from '@/lib/requestNo';
 import { toast } from 'sonner';
@@ -99,33 +99,9 @@ export const RequestDetailDialog: React.FC<RequestDetailDialogProps> = ({
 
   const handleMarkReturned = (loan: (typeof loans)[number]) => setReturning(loan);
 
-  const getStatusBadge = (status: string) => {
-    const variants: Record<string, 'default' | 'secondary' | 'destructive' | 'outline'> = {
-      pending: 'outline',
-      approved: 'secondary',
-      rejected: 'destructive',
-      dispatched: 'default',
-      completed: 'default',
-    };
-
-    const labels: Record<string, string> = {
-      pending: 'Esperando aprobación',
-      approved: 'Aprobada, en preparación',
-      rejected: 'Rechazada',
-      dispatched: 'Despachada',
-      completed: 'Completada',
-    };
-
-    if (status === 'returned') {
-      const st = getReturnState(loans, request.material_request_items || []);
-      return <Badge className={st.className}>{st.label}</Badge>;
-    }
-
-    return (
-      <Badge variant={variants[status] || 'outline'}>
-        {labels[status] || status}
-      </Badge>
-    );
+  const getStatusBadge = (_status: string) => {
+    const st = statusText(request, loans);
+    return <Badge className={st.className}>{st.label}</Badge>;
   };
 
   return (

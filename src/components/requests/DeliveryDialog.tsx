@@ -23,10 +23,11 @@ interface DeliveryDialogProps {
   request: MaterialRequestWithItems | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onDelivered?: (request: MaterialRequestWithItems) => void;
 }
 
 /** El bodeguero entrega los materiales: ambos firman y se genera el comprobante en PDF. */
-export function DeliveryDialog({ request, open, onOpenChange }: DeliveryDialogProps) {
+export function DeliveryDialog({ request, open, onOpenChange, onDelivered }: DeliveryDialogProps) {
   const { userProfile } = useAuth();
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -104,6 +105,7 @@ export function DeliveryDialog({ request, open, onOpenChange }: DeliveryDialogPr
       queryClient.invalidateQueries({ queryKey: ['material-requests'] });
       toast({ title: 'Entrega registrada' });
       onOpenChange(false);
+      onDelivered?.(request);
 
       // 3) Mostrar el comprobante. Si falla, la entrega ya quedó registrada
       try {

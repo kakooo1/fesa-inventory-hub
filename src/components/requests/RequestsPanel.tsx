@@ -200,19 +200,20 @@ export function MyRequestsPanel({ hideActions = false }: { hideActions?: boolean
   );
 }
 
-/** Para jefe y bodeguero: cuántas solicitudes esperan una acción suya, en grande. */
+interface Task { n: number; one: string; many: string; action: string; href: string; Icon: typeof Clock; late?: boolean }
+
+/** Para jefe, secretaria y bodeguero: qué les toca hacer ahora, en frases, y cómo va el resto. */
 export function StaffRequestsPanel() {
   const { userProfile } = useAuth();
-  const { data: requests = [] } = useMaterialRequests();
+  const { data: requests = [], isLoading } = useMaterialRequests();
   const { data: loans = [] } = useLoans();
   const role = userProfile?.role;
   const { data: leaves = [] } = useLeaveRequests();
-  const pendingLeaves = leaves.filter(l => l.status === 'pending');
   const adminLike = role === 'admin' || role === 'secretaria';
+  // Nadie decide lo suyo, salvo el administrador
+  const notMine = (id: string) => role === 'admin' || id !== userProfile?.user_id;
   const { data: fuelReqs = [] } = useFuelRestocks();
-  const pendingFuel = fuelReqs.filter(f => f.status === 'pending');
   const monthAgo = Date.now() - 30 * 86400000;
-  const approvedLeavesMonth = leaves.filter(l => l.status === 'approved' && l.decided_at && new Date(l.decided_at).getTime() > monthAgo);
   const todayYmd = new Date().toLocaleDateString('en-CA');
   // Permisos y vacaciones aprobados que están en curso o vienen
   const upcomingLeaves = leaves
@@ -222,60 +223,72 @@ export function StaffRequestsPanel() {
     .sort((a, b) => a.start.localeCompare(b.start))
     .slice(0, 8);
 
-  const pending = requests.filter(r => r.status === 'pending');
-  const preparing = requests.filter(r => r.status === 'approved' && !r.ready_for_pickup);
-  const ready = requests.filter(r => r.status === 'approved' && r.ready_for_pickup);
-  const lateLoans = loans.filter(l => !l.returned_at && new Date(l.expected_return) < new Date());
-  const approvedMonth = requests.filter(
-    r => (r.status === 'approved' || r.status === 'returned') && r.approved_date && new Date(r.approved_date).getTime() > monthAgo
-  );
-  const rejectedMonth = requests.filter(
-    r => r.status === 'rejected' && new Date(r.rejected_date || r.updated_at).getTime() > Date.now() - 30 * 86400000
-  );
+  const preparing = requests.filter(r => r.status === 'approved' && !r.ready_for_pickup).length;
+  const ready = requests.filter(r => r.status === 'approved' && r.ready_for_pickup).length;
+  const lateLoans = loans.filter(l => !l.returned_at && new Date(l.expected_return) < new Date()).length;
+  const fuelPending = fuelReqs.filter(f => f.status === 'pending').length;
 
-  const tiles = [
-    (role === 'admin' || role === 'secretaria') && { n: pending.length, label: 'Por aprobar', hint: 'Solicitudes de materiales', tone: 'wait' as Tone, Icon: Clock },
-    (role === 'admin' || role === 'secretaria') && { n: pendingLeaves.length, label: 'Permisos por aprobar', hint: 'Permisos y vacaciones', tone: 'wait' as Tone, Icon: CalendarDays, href: '/leave' },
-    { n: preparing.length, label: 'En preparación', hint: role === 'bodeguero' ? 'Debes prepararlas' : 'Bodega las está preparando', tone: 'progress' as Tone, Icon: PackageCheck },
-    { n: ready.length, label: 'Listas para entregar', hint: 'Esperan que las retiren', tone: 'ready' as Tone, Icon: CheckCircle2 },
-    adminLike && { n: pendingFuel.length, label: 'Petróleo por aprobar', hint: 'Cargas que solicitó bodega', tone: 'wait' as Tone, Icon: Fuel, href: '/fuel?tab=compras' },
-    { n: lateLoans.length, label: 'Devoluciones atrasadas', hint: 'Herramientas fuera de plazo', tone: 'late' as Tone, Icon: AlertTriangle },
-    adminLike && { n: approvedMonth.length, label: 'Aprobadas (30 días)', hint: 'Solicitudes de materiales', tone: 'ready' as Tone, Icon: ThumbsUp, href: '/history' },
-    adminLike && { n: approvedLeavesMonth.length, label: 'Permisos aprobados', hint: 'Últimos 30 días', tone: 'ready' as Tone, Icon: CalendarCheck, href: '/leave' },
-    role !== 'bodeguero' && { n: rejectedMonth.length, label: 'Rechazadas (30 días)', hint: 'No fueron aprobadas', tone: 'rejected' as Tone, Icon: XCircle },
-  ].filter(Boolean) as { n: number; label: string; hint: string; tone: Tone; Icon: typeof Clock; href?: string }[];
+  const tasks: Task[] = (adminLike ? [
+    { n: requests.filter(r => r.status === 'pending' && notMine(r.requester_id)).length, one: 'solicitud espera tu aprobación', many: 'solicitudes esperan tu aprobación', action: 'Revisar', href: '/material-requests?tab=pendientes', Icon: Clock },
+    { n: leaves.filter(l => l.status === 'pending' && notMine(l.requester_id)).length, one: 'permiso espera tu respuesta', many: 'permisos esperan tu respuesta', action: 'Revisar', href: '/leave', Icon: CalendarDays },
+    ...(role === 'admin' ? [{ n: fuelPending, one: 'carga de petróleo por aprobar', many: 'cargas de petróleo por aprobar', action: 'Revisar', href: '/fuel?tab=compras', Icon: Fuel }] : []),
+    { n: lateLoans, one: 'herramienta no se ha devuelto a tiempo', many: 'herramientas no se han devuelto a tiempo', action: 'Ver quién', href: '/loans', Icon: AlertTriangle, late: true },
+  ] : [
+    { n: preparing, one: 'pedido por preparar', many: 'pedidos por preparar', action: 'Preparar', href: '/material-requests?tab=aprobadas', Icon: PackageCheck },
+    { n: ready, one: 'pedido listo, falta entregarlo', many: 'pedidos listos, falta entregarlos', action: 'Entregar', href: '/material-requests?tab=listos', Icon: CheckCircle2 },
+    { n: lateLoans, one: 'herramienta no se ha devuelto a tiempo', many: 'herramientas no se han devuelto a tiempo', action: 'Ver quién', href: '/loans', Icon: AlertTriangle, late: true },
+  ]).filter(t => t.n > 0);
+
+  const since = (d?: string | null) => !!d && new Date(d).getTime() > monthAgo;
+  const info = [
+    { n: preparing, label: 'Bodega preparando', href: '/material-requests?tab=aprobadas', Icon: PackageCheck, cls: 'border-blue-300 bg-blue-50 text-blue-950' },
+    { n: ready, label: 'Listas para retirar', href: '/material-requests?tab=listos', Icon: CheckCircle2, cls: 'border-green-300 bg-green-50 text-green-950' },
+    { n: requests.filter(r => (r.status === 'approved' || r.status === 'returned') && since(r.approved_date)).length, label: 'Aprobadas este mes', href: '/history', Icon: ThumbsUp, cls: 'border-teal-300 bg-teal-50 text-teal-950' },
+    { n: requests.filter(r => r.status === 'rejected' && since(r.rejected_date || r.updated_at)).length, label: 'Rechazadas este mes', href: '/material-requests?tab=rechazadas', Icon: XCircle, cls: 'border-rose-200 bg-rose-50 text-rose-950' },
+  ];
 
   return (
     <section className="mb-8">
-      <div className="flex items-center justify-between mb-4">
-        <h2 className="text-2xl font-bold">Solicitudes</h2>
-        <Link to="/material-requests" className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
-          Ir a solicitudes <ArrowRight className="h-4 w-4" />
-        </Link>
-      </div>
-      <div className={cn('grid grid-cols-2 lg:grid-cols-3 gap-3', adminLike ? 'xl:grid-cols-4' : 'xl:grid-cols-6')}>
-        {tiles.map(t => {
-          const tone = TONES[t.tone];
-          const active = t.n > 0;
-          return (
-            <Link
-              key={t.label}
-              to={t.href || '/material-requests'}
-              className={cn(
-                'rounded-xl border-2 p-4 transition-shadow hover:shadow-md',
-                active ? tone.box : 'border-slate-200 bg-white opacity-70'
-              )}
-            >
-              <div className="flex items-center gap-2">
-                <t.Icon className={cn('h-5 w-5', active && (t.tone === 'late' || t.tone === 'rejected') ? 'text-red-600' : 'text-muted-foreground')} />
-                <span className="text-sm font-semibold">{t.label}</span>
-              </div>
-              <p className="text-4xl font-bold mt-2">{t.n}</p>
-              <p className="text-xs text-muted-foreground mt-1">{t.hint}</p>
-            </Link>
-          );
-        })}
-      </div>
+      <h2 className="text-2xl font-bold mb-4">Te toca hacer ahora</h2>
+      {isLoading ? (
+        <div className="h-20 rounded-2xl bg-muted animate-pulse" />
+      ) : tasks.length === 0 ? (
+        <div className="flex items-center gap-4 rounded-2xl border-2 border-green-300 bg-green-50 p-5 text-green-950">
+          <CheckCircle2 className="h-10 w-10 shrink-0 text-green-700" aria-hidden="true" />
+          <div>
+            <p className="text-xl font-bold">¡Todo al día!</p>
+            <p className="text-base">No tienes nada pendiente.</p>
+          </div>
+        </div>
+      ) : (
+        <ul className="space-y-3">
+          {tasks.map(t => (
+            <li key={t.href + t.one}>
+              <Link to={t.href} className={cn(
+                'flex items-center gap-3 sm:gap-4 rounded-2xl border-2 p-3 sm:p-4 transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring',
+                t.late ? 'border-red-300 bg-red-50 text-red-950' : 'border-amber-400 bg-amber-50 text-amber-950')}>
+                <t.Icon className="hidden sm:block h-9 w-9 shrink-0" aria-hidden="true" />
+                <span className="flex-1 min-w-0 text-lg leading-snug"><strong className="text-3xl align-middle mr-2">{t.n}</strong>{t.n === 1 ? t.one : t.many}</span>
+                <span className="shrink-0 inline-flex items-center gap-1 rounded-xl bg-primary text-primary-foreground px-4 py-3 text-base font-bold">{t.action} <ArrowRight className="h-5 w-5" aria-hidden="true" /></span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {adminLike && (
+        <>
+          <h3 className="text-xl font-bold mt-6 mb-3">Cómo va todo</h3>
+          <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
+            {info.map(t => (
+              <Link key={t.label} to={t.href} className={cn('flex items-center gap-3 rounded-2xl border-2 p-4 transition-shadow hover:shadow-md', t.cls)}>
+                <t.Icon className="h-8 w-8 shrink-0" aria-hidden="true" />
+                <span><span className="block text-3xl font-bold leading-none">{t.n}</span><span className="block text-base leading-tight mt-1">{t.label}</span></span>
+              </Link>
+            ))}
+          </div>
+        </>
+      )}
 
       {adminLike && (
         <div className="mt-6 rounded-xl border bg-card p-4">
