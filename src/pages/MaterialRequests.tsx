@@ -37,7 +37,7 @@ export default function MaterialRequests() {
   // Los accesos rápidos de bodega abren directo una pestaña (?tab=listos)
   const tabParam = searchParams.get('tab');
   useEffect(() => { if (tabParam) setActiveTab(tabParam); }, [tabParam]);
-  const canCreate = userProfile?.role === 'technician' || userProfile?.role === 'supervisor';
+  const canCreate = ['technician', 'supervisor', 'secretaria'].includes(userProfile?.role || '');
   useEffect(() => {
     if (!nuevo) return;
     if (canCreate && (nuevo === 'material' || nuevo === 'herramienta')) {
@@ -341,7 +341,19 @@ export default function MaterialRequests() {
       <MainLayout>
         <PageHeader
           title="Panel de Aprobaciones"
-          description="Revisa y aprueba las solicitudes de materiales pendientes"
+          description={canCreate ? 'Aprueba las solicitudes de los demás y pide lo que necesites' : 'Revisa y aprueba las solicitudes de materiales pendientes'}
+          actions={canCreate ? (
+            <div className="flex flex-col sm:flex-row gap-2">
+              <Button variant="outline" onClick={() => { setFormMode('tool'); setFormOpen(true); }} className="gap-2">
+                <Wrench className="h-4 w-4" />
+                Pedir herramientas
+              </Button>
+              <Button onClick={() => { setFormMode('material'); setFormOpen(true); }} className="gap-2">
+                <Plus className="h-4 w-4" />
+                Pedir materiales
+              </Button>
+            </div>
+          ) : undefined}
         />
 
         <Alert className="mt-6 bg-blue-50 border-blue-200">
@@ -358,7 +370,21 @@ export default function MaterialRequests() {
             <TabsTrigger value="rechazadas">Rechazadas</TabsTrigger>
             <TabsTrigger value="despachadas">Listo para Retiro</TabsTrigger>
             <TabsTrigger value="retiradas">Retiradas</TabsTrigger>
+            {canCreate && <TabsTrigger value="mias">Mis solicitudes</TabsTrigger>}
           </TabsList>
+
+          {canCreate && (
+            <TabsContent value="mias" className="mt-6">
+              <p className="text-base text-muted-foreground mb-4">Lo que pediste tú. Lo aprueba el administrador y te llega un aviso.</p>
+              <MaterialRequestList
+                requester_id={userProfile.user_id}
+                onViewDetails={(request) => {
+                  setSelectedRequest(request);
+                  setDetailOpen(true);
+                }}
+              />
+            </TabsContent>
+          )}
 
           <TabsContent value="pendientes" className="mt-6">
             <MaterialRequestList
@@ -441,8 +467,18 @@ export default function MaterialRequests() {
           onApprove={(comment) => selectedRequest && handleApprove(selectedRequest, comment)}
           onReject={(comment) => selectedRequest && handleReject(selectedRequest, comment)}
           isLoading={approveMutation.isPending || rejectMutation.isPending}
-          showApprovalButtons={selectedRequest?.status === 'pending'}
+          showApprovalButtons={selectedRequest?.status === 'pending' && (userProfile.role === 'admin' || selectedRequest.requester_id !== userProfile.user_id)}
         />
+
+        {canCreate && (
+          <MaterialRequestForm
+            open={formOpen}
+            onOpenChange={setFormOpen}
+            requesterId={userProfile.user_id}
+            onSuccess={() => setActiveTab('mias')}
+            mode={formMode}
+          />
+        )}
 
         <DeliveryDialog
           request={deliverRequest}

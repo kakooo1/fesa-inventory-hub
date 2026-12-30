@@ -9,8 +9,8 @@ const BIG = [
   { to: '/material-requests', label: 'Mis solicitudes', hint: 'Ver en qué va cada una', Icon: ListChecks, cls: 'bg-green-50 border-green-300 text-green-900' },
 ];
 
-/** Botones grandes del inicio para técnicos y supervisores. */
-export function QuickActions() {
+/** Botones grandes del inicio para técnicos, supervisores y secretaria. */
+export function QuickActions({ mineHref = '/material-requests' }: { mineHref?: string }) {
   return (
     <section className="mb-8" aria-label="Qué quieres hacer">
       <h2 className="text-2xl font-bold mb-1">¿Qué necesitas hacer hoy?</h2>
@@ -19,7 +19,7 @@ export function QuickActions() {
         {BIG.map(({ to, label, hint, Icon, cls }) => (
           <Link
             key={label}
-            to={to}
+            to={label === 'Mis solicitudes' ? mineHref : to}
             className={cn('rounded-2xl border-2 p-4 sm:p-5 min-h-[130px] flex flex-col items-center justify-center text-center gap-2 transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring', cls)}
           >
             <Icon className="h-10 w-10" aria-hidden="true" />

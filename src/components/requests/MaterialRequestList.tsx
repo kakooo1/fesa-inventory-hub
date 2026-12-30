@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { DataTable, Column } from '@/components/ui/data-table';
 import { Badge } from '@/components/ui/badge';
 import { useMaterialRequests, useLoans, MaterialRequestWithItems } from '@/hooks/useDatabase';
+import { useAuth } from '@/contexts/AuthContext';
 import { getReturnState } from './requestReturnState';
 
 interface MaterialRequestListProps {
@@ -46,6 +47,7 @@ export const MaterialRequestList: React.FC<MaterialRequestListProps> = ({
 }) => {
   const { data: requests = [], isLoading } = useMaterialRequests(status, requester_id);
   const { data: allLoans = [] } = useLoans();
+  const { userProfile } = useAuth();
 
   // Préstamos de herramientas agrupados por solicitud
   const loansByRequest = useMemo(() => {
@@ -189,7 +191,7 @@ export const MaterialRequestList: React.FC<MaterialRequestListProps> = ({
             </Button>
           )}
 
-          {showApprovalButtons && request.status === 'pending' && (
+          {showApprovalButtons && request.status === 'pending' && (userProfile?.role === 'admin' || request.requester_id !== userProfile?.user_id) && (
             <>
               <Button
                 variant="ghost"

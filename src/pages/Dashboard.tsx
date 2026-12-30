@@ -2,6 +2,7 @@ import { Package, Wrench, HandCoins, Truck, AlertTriangle, TrendingUp } from 'lu
 import { MainLayout } from '@/components/layout/MainLayout';
 import { StaffRequestsPanel } from '@/components/requests/RequestsPanel';
 import { BodegaQuickActions } from '@/components/requests/BodegaQuickActions';
+import { QuickActions } from '@/components/requests/QuickActions';
 import { PageHeader } from '@/components/ui/page-header';
 import { StatCard } from '@/components/ui/stat-card';
 import { DataTable, Column } from '@/components/ui/data-table';
@@ -100,6 +101,7 @@ export default function Dashboard() {
       />
 
       {userProfile?.role === 'bodeguero' && <BodegaQuickActions />}
+      {userProfile?.role === 'secretaria' && <QuickActions mineHref="/material-requests?tab=mias" />}
       <StaffRequestsPanel />
 
       {/* Stats Grid */}
