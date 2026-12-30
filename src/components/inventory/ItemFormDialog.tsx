@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -20,7 +20,11 @@ import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
-import { useCreateInventoryItem, useUpdateInventoryItem, InventoryItem } from '@/hooks/useDatabase';
+import { useCreateInventoryItem, useInventoryItems, useUpdateInventoryItem, InventoryItem } from '@/hooks/useDatabase';
+
+const NEW = '__nueva__';
+const clean = (s: string) => s.replace(/\s+/g, ' ').trim().toUpperCase();
+const plain = (s: string) => clean(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 
 const formSchema = z.object({
   name: z.string().min(1, 'El nombre es requerido').max(100),
@@ -45,6 +49,24 @@ export function ItemFormDialog({ open, onOpenChange, category, item }: ItemFormD
   const createItem = useCreateInventoryItem();
   const updateItem = useUpdateInventoryItem();
   const isEditing = !!item;
+
+  // Categoría (Ferretería, Gasfitería…): se elige una que ya existe o se escribe una nueva
+  const { data: siblings = [] } = useInventoryItems(category);
+  const current = item?.subcategory || '';
+  const subcats = useMemo(
+    () => [...new Set([...siblings.map(i => i.subcategory || ''), current].filter(Boolean))].sort((a, b) => a.localeCompare(b, 'es')),
+    [siblings, current],
+  );
+  const [subcat, setSubcat] = useState('');
+  const [newSubcat, setNewSubcat] = useState('');
+  const [subcatError, setSubcatError] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    setSubcat(current);
+    setNewSubcat('');
+    setSubcatError(false);
+  }, [open, current]);
 
   const form = useForm<FormData>({
     resolver: zodResolver(formSchema),
@@ -84,11 +106,20 @@ export function ItemFormDialog({ open, onOpenChange, category, item }: ItemFormD
   }, [item, form, open]);
 
   const onSubmit = (data: FormData) => {
+    let subcategory: string | null = subcat || null;
+    if (subcat === NEW) {
+      const typed = clean(newSubcat);
+      if (!typed) { setSubcatError(true); return; }
+      // Si ya existe (aunque la escriban con o sin tilde) se usa esa, para no repetirla
+      subcategory = subcats.find(s => plain(s) === plain(typed)) ?? typed;
+    }
+
     if (isEditing && item) {
       const { quantity, ...rest } = data;
       updateItem.mutate({
         id: item.id,
         ...rest,
+        subcategory,
         category,
         // Solo si lo cambiaron: así no se pisa una entrega hecha mientras tanto
         ...(quantity !== Number(item.available_quantity) ? { available_quantity: quantity } : {}),
@@ -103,6 +134,7 @@ export function ItemFormDialog({ open, onOpenChange, category, item }: ItemFormD
         location: data.location || '',
         description: data.description || null,
         returnable: data.returnable,
+        subcategory,
         category,
       } as never);
     }
@@ -125,7 +157,7 @@ export function ItemFormDialog({ open, onOpenChange, category, item }: ItemFormD
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[500px]">
+      <DialogContent className="sm:max-w-[500px] max-h-[92vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
@@ -144,6 +176,33 @@ export function ItemFormDialog({ open, onOpenChange, category, item }: ItemFormD
                 </FormItem>
               )}
             />
+
+            <div className="space-y-2">
+              <label htmlFor="item-subcat" className="text-sm font-medium leading-none">Categoría</label>
+              <select
+                id="item-subcat"
+                value={subcat}
+                onChange={(e) => { setSubcat(e.target.value); setSubcatError(false); }}
+                className="h-11 w-full rounded-md border border-input bg-background px-3 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <option value="">Sin categoría</option>
+                {subcats.map(s => <option key={s} value={s}>{s}</option>)}
+                <option value={NEW}>+ Crear categoría nueva…</option>
+              </select>
+              {subcat === NEW && (
+                <Input
+                  autoFocus
+                  aria-label="Nombre de la categoría nueva"
+                  aria-invalid={subcatError}
+                  placeholder="Escribe el nombre. Ej: ELECTRICIDAD"
+                  maxLength={60}
+                  className="h-11 text-base"
+                  value={newSubcat}
+                  onChange={(e) => { setNewSubcat(e.target.value); setSubcatError(false); }}
+                />
+              )}
+              {subcatError && <p className="text-sm font-medium text-destructive" role="alert">Escribe el nombre de la categoría nueva</p>}
+            </div>
 
             <div className="grid grid-cols-2 gap-4">
               <FormField
